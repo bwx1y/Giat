@@ -1,5 +1,5 @@
 <?php
-// perbaiki routing
+
 
 if (!isset($route_params)) {
     $route_params = [];

@@ -1,5 +1,5 @@
 <?php
-// perbaiki routing
+
 $eventSearch = $_GET['search'] ?? '';
 $eventStatus = $_GET['status'] ?? '';
 

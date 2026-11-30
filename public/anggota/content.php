@@ -1,4 +1,4 @@
-// perbaiki routing
+
 <div id="page-anggota" class="page">
         <div class="card">
           <div class="card-header">
@@ -32,6 +32,7 @@
                   <th>ID</th>
                   <th>Nama Anggota</th>
                   <th>Username</th>
+                  <th>Email</th>
                   <th>Role</th>
                   <th>Hadir</th>
                   <th>Absen</th>

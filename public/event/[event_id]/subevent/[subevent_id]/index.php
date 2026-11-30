@@ -1,5 +1,5 @@
 <?php
-// perbaiki routing
+
 $_subDetailEventId   = filter_var($route_params['event_id']   ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 $_subDetailMeetingId = filter_var($route_params['subevent_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 

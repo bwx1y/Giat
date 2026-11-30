@@ -1,5 +1,5 @@
 <?php
-// perbaiki routing
+
 $_GET['page'] = $_GET['page'] ?? 1;
 $_GET['size'] = $_GET['size'] ?? 1000;
 

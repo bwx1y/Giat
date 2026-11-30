@@ -2305,3 +2305,92 @@ input:focus, select:focus, textarea:focus {
 .text-red {
   color: var(--red-500) !important;
 }
+
+/* ==============================
+   OTP Verification (Absensi QR)
+   ============================== */
+
+.otp-email-hint {
+  text-align: center;
+  font-size: 14px;
+  color: var(--slate-500, #64748b);
+  margin-bottom: 18px;
+  line-height: 1.5;
+}
+
+.otp-email-hint strong {
+  color: var(--navy-600, #1e3a5f);
+  word-break: break-all;
+}
+
+.otp-boxes {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.otp-box {
+  width: 52px;
+  height: 58px;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--navy-600, #1e3a5f);
+  border: 2px solid var(--slate-300, #cbd5e1);
+  border-radius: var(--radius-md, 8px);
+  background: #fff;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s, background .2s;
+  caret-color: transparent;
+}
+
+.otp-box:focus {
+  border-color: var(--blue-400, #3b82f6);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+.otp-box:disabled {
+  background: var(--slate-100, #f1f5f9);
+  color: var(--slate-400, #94a3b8);
+  cursor: not-allowed;
+}
+
+.otp-box.otp-box-error {
+  border-color: var(--red-400, #ef4444);
+  background: #fef2f2;
+}
+
+.otp-countdown {
+  text-align: center;
+  font-size: 13px;
+  color: var(--slate-500, #64748b);
+  margin-bottom: 8px;
+}
+
+.otp-countdown strong {
+  color: var(--navy-600, #1e3a5f);
+  font-variant-numeric: tabular-nums;
+}
+
+.otp-error {
+  text-align: center;
+  font-size: 13px;
+  color: var(--red-500, #dc2626);
+  background: #fef2f2;
+  border: 1px solid rgba(220, 38, 38, 0.2);
+  border-radius: var(--radius-md, 8px);
+  padding: 10px 14px;
+  margin: 0 0 8px 0;
+}
+
+@media (max-width: 480px) {
+  .otp-box {
+    width: 44px;
+    height: 50px;
+    font-size: 20px;
+  }
+  .otp-boxes {
+    gap: 8px;
+  }
+}

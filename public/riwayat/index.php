@@ -1,5 +1,5 @@
 <?php
-// perbaiki routing
+
 $userHistoryData = [];
 if (has_role('Member')) {
     require __DIR__ . '/../member/history/index.php';

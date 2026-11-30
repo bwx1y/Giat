@@ -13,6 +13,10 @@
           <input type="text" name="full_name" id="edit-member-name" required />
         </div>
         <div class="field-group">
+          <label>Email</label>
+          <input type="email" name="email" id="edit-member-email" placeholder="nama@email.com" />
+        </div>
+        <div class="field-group">
           <label>Username</label>
           <input type="text" id="edit-member-username" disabled />
         </div>

@@ -1,4 +1,4 @@
-// perbaiki routing
+
 <script>
   window.dbStatistik = {
     monthlyTrend: <?= json_encode($monthlyTrendResult) ?>,

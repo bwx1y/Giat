@@ -1,5 +1,5 @@
 <?php
-// perbaiki routing
+
 $isLoggedIn  = is_logged_in();
 $currentUser = $isLoggedIn ? current_user() : null;
 $isEventAdmin = false;

@@ -1,4 +1,4 @@
-// perbaiki routing
+
 <div id="page-event" class="page">
   <div class="card">
     <div class="card-header">

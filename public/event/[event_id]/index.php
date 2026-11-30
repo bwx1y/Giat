@@ -1,5 +1,5 @@
 <?php
-// perbaiki routing
+
 $memberEventRouteId = filter_var(
     $route_params['event_id'] ?? $_GET['event_id'] ?? null,
     FILTER_VALIDATE_INT,

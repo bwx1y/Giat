@@ -1,5 +1,5 @@
 <?php
-// perbaiki routing
+
 
 require_once __DIR__ . '/config/init.php';
 

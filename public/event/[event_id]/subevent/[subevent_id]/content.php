@@ -1,4 +1,4 @@
-// perbaiki routing
+
 <div id="page-subevent-detail" class="page">
   <div class="breadcrumb-wrap">
     <a class="breadcrumb-item" onclick="navTo(currentRole === 'admin' ? 'admin-dashboard' : 'event')">

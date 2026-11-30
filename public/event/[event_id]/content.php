@@ -1,4 +1,4 @@
-// perbaiki routing
+
 <script>
   window.dbEventDetail   = <?= json_encode($_dbEventDetail) ?>;
   window.dbEventMeetings = <?= json_encode($_dbEventMeetings) ?>;

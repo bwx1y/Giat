@@ -1,5 +1,5 @@
 <?php
-// perbaiki routing
+
 require __DIR__ . '/../admin/statistik/index.php';
 
 $contentFile = __DIR__ . '/content.php';
