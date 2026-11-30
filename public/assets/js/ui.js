@@ -40,6 +40,11 @@ function closeModal(id) {
   if (id === 'modal-scanner') {
     stopAttendanceQrScanner();
   }
+  if (id === 'modal-otp' && typeof clearOtpState === 'function') {
+    // Hanya bersihkan state; classList sudah di-handle closeModal di atas
+    clearOtpState();
+    lastScannedQrValue = null;
+  }
 }
 
 function toggleSidebar() {
