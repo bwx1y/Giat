@@ -16,6 +16,10 @@
           <input type="text" name="username" id="new-member-username" placeholder="Username untuk login" required />
         </div>
         <div class="field-group">
+          <label>Email</label>
+          <input type="email" name="email" id="new-member-email" placeholder="nama@email.com" />
+        </div>
+        <div class="field-group">
           <label>Password</label>
           <input type="password" name="password" id="new-member-password" placeholder="Minimal 6 karakter" required />
         </div>

@@ -9,7 +9,7 @@ function renderMembers() {
   const list = Array.isArray(window.dbMembers) ? window.dbMembers : members;
 
   if (list.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--slate-400);">Tidak ada anggota yang ditemukan.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:30px;color:var(--slate-400);">Tidak ada anggota yang ditemukan.</td></tr>';
     return;
   }
 
@@ -32,6 +32,9 @@ function renderMembers() {
         </div>
       </td>
     `;
+    const emailCell = document.createElement('td');
+    emailCell.textContent = m.email || '-';
+    row.insertBefore(emailCell, row.children[3]);
     tbody.appendChild(row);
   });
 }
@@ -43,6 +46,7 @@ function editMemberPrompt(id) {
 
   document.getElementById('edit-member-id').value = m.id;
   document.getElementById('edit-member-name').value = m.full_name || m.name || '';
+  document.getElementById('edit-member-email').value = m.email || '';
   document.getElementById('edit-member-username').value = m.username || m.id || '';
   document.getElementById('edit-member-role').value = m.role || 'Member';
   document.getElementById('edit-member-password').value = '';

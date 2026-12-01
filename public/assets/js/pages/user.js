@@ -4,11 +4,21 @@
 
 let attendanceCameraStream = null;
 let attendanceQrDetector = null;
+let attendanceScanCanvas = null;
+let attendanceScanCtx = null;
 let attendanceScanFrame = null;
 let attendanceScanBusy = false;
 let attendanceScannerStarting = false;
 let attendanceScannerGeneration = 0;
 let lastScannedQrValue = null;
+let attendanceLastScanTime = 0;      // throttle — hindari scan terlalu cepat
+let attendanceErrorCooldown = 0;     // timestamp sampai kapan QR yg sama diblokir setelah error
+
+// ==== State verifikasi OTP absensi ====
+let otpFlowContext = null;        // { eventId, meetingId, email }
+let otpCountdownInterval = null;  // interval countdown timer
+let otpSubmitting = false;        // lock cegah submit ganda
+let otpBoxesBound = false;        // flag: input event sudah terpasang
 
 function renderUserDashboard() {
   const container = document.getElementById('user-events-progress-container');
@@ -117,6 +127,106 @@ function formatUserDashboardTime(value) {
   return String(value || '').slice(11, 16);
 }
 
+function hasSupportedQrDecoder() {
+  return typeof BarcodeDetector === 'function' || typeof jsQR === 'function';
+}
+
+function createAttendanceQrDetector() {
+  if (typeof BarcodeDetector !== 'function') return null;
+  try {
+    return new BarcodeDetector({ formats: ['qr_code'] });
+  } catch {
+    return null;
+  }
+}
+
+async function requestAttendanceCameraStream() {
+  // Constraint lengkap: resolusi tinggi + continuous autofocus
+  const preferredConstraints = {
+    audio: false,
+    video: {
+      facingMode: { ideal: 'environment' },
+      width:  { ideal: 1280, min: 640 },
+      height: { ideal: 720,  min: 480 },
+    },
+  };
+
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia(preferredConstraints);
+  } catch {
+    // Fallback: lepas semua constraint video selain facingMode
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: 'environment' } },
+      });
+    } catch {
+      // Fallback terakhir: kamera mana saja
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+    }
+  }
+
+  // Aktifkan continuous autofocus jika browser mendukung
+  const videoTrack = stream.getVideoTracks()[0];
+  if (videoTrack) {
+    const caps = videoTrack.getCapabilities?.() || {};
+    const constraints = {};
+    if (caps.focusMode?.includes?.('continuous')) {
+      constraints.focusMode = 'continuous';
+    }
+    if (caps.zoom) {
+      // Pastikan zoom di minimum supaya tidak crop QR
+      constraints.zoom = caps.zoom.min ?? 1;
+    }
+    if (Object.keys(constraints).length > 0) {
+      await videoTrack.applyConstraints(constraints).catch(() => {});
+    }
+  }
+
+  return stream;
+}
+
+async function detectAttendanceQrValue(video) {
+  if (!video || video.readyState < 2 || video.videoWidth <= 0 || video.videoHeight <= 0) {
+    return null;
+  }
+
+  if (attendanceQrDetector) {
+    try {
+      const detections = await attendanceQrDetector.detect(video);
+      return detections[0]?.rawValue || null;
+    } catch (error) {
+      if (typeof jsQR !== 'function') throw error;
+      // Fallback ke jsQR jika BarcodeDetector gagal pada runtime browser
+      attendanceQrDetector = null;
+    }
+  }
+
+  if (typeof jsQR !== 'function') return null;
+
+  const maxDimension = 720;
+  const scale = Math.min(1, maxDimension / Math.max(video.videoWidth, video.videoHeight));
+  const width = Math.max(1, Math.round(video.videoWidth * scale));
+  const height = Math.max(1, Math.round(video.videoHeight * scale));
+
+  if (!attendanceScanCanvas) {
+    attendanceScanCanvas = document.createElement('canvas');
+    attendanceScanCtx = attendanceScanCanvas.getContext('2d', { willReadFrequently: true });
+  }
+  if (!attendanceScanCtx) return null;
+
+  if (attendanceScanCanvas.width !== width || attendanceScanCanvas.height !== height) {
+    attendanceScanCanvas.width = width;
+    attendanceScanCanvas.height = height;
+  }
+
+  attendanceScanCtx.drawImage(video, 0, 0, width, height);
+  const imageData = attendanceScanCtx.getImageData(0, 0, width, height);
+  const decoded = jsQR(imageData.data, width, height, { inversionAttempts: 'attemptBoth' });
+  return decoded?.data || null;
+}
+
 async function openAttendanceQrScanner() {
   openModal('modal-scanner');
   if (attendanceCameraStream || attendanceScannerStarting) return;
@@ -130,8 +240,8 @@ async function openAttendanceQrScanner() {
     status.textContent = 'Browser tidak mendukung akses kamera. Buka aplikasi melalui HTTPS atau localhost.';
     return;
   }
-  if (typeof BarcodeDetector !== 'function') {
-    status.textContent = 'Browser belum mendukung pemindaian QR. Gunakan Chrome atau browser terbaru.';
+  if (!hasSupportedQrDecoder()) {
+    status.textContent = 'Decoder QR belum tersedia. Muat ulang halaman atau gunakan browser terbaru.';
     return;
   }
 
@@ -141,11 +251,8 @@ async function openAttendanceQrScanner() {
   status.textContent = 'Meminta izin kamera...';
 
   try {
-    attendanceQrDetector = new BarcodeDetector({ formats: ['qr_code'] });
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: { ideal: 'environment' } },
-    });
+    attendanceQrDetector = createAttendanceQrDetector();
+    const stream = await requestAttendanceCameraStream();
 
     if (
       generation !== attendanceScannerGeneration
@@ -159,7 +266,20 @@ async function openAttendanceQrScanner() {
     video.srcObject = stream;
     frame.classList.add('has-camera');
     await video.play();
+
+    // Tunggu kamera warm-up: beri waktu autofokus settle sebelum mulai deteksi
+    await new Promise(resolve => setTimeout(resolve, 800));
+
+    // Cek lagi setelah delay — user mungkin sudah tutup modal
+    if (
+      generation !== attendanceScannerGeneration
+      || !document.getElementById('modal-scanner')?.classList.contains('open')
+    ) {
+      return;
+    }
+
     status.textContent = 'Kamera aktif. Arahkan ke QR absensi.';
+    attendanceLastScanTime = 0;
     scanAttendanceQrFrame();
   } catch (error) {
     if (generation === attendanceScannerGeneration) {
@@ -175,13 +295,30 @@ async function openAttendanceQrScanner() {
 }
 
 async function scanAttendanceQrFrame() {
-  if (!attendanceCameraStream || attendanceScanBusy) return;
+  if (!attendanceCameraStream || attendanceScanBusy) {
+    if (attendanceCameraStream) {
+      attendanceScanFrame = requestAnimationFrame(scanAttendanceQrFrame);
+    }
+    return;
+  }
+
+  // Throttle: scan maksimal 1× per 150ms — beri napas ke autofokus
+  const now = performance.now();
+  if (now - attendanceLastScanTime < 150) {
+    attendanceScanFrame = requestAnimationFrame(scanAttendanceQrFrame);
+    return;
+  }
+  // Jika baru saja error, tahan deteksi selama cooldown
+  if (now < attendanceErrorCooldown) {
+    attendanceScanFrame = requestAnimationFrame(scanAttendanceQrFrame);
+    return;
+  }
+  attendanceLastScanTime = now;
   attendanceScanBusy = true;
 
   try {
     const video = document.getElementById('qr-scanner-video');
-    const detections = await attendanceQrDetector.detect(video);
-    const rawValue = detections[0]?.rawValue;
+    const rawValue = await detectAttendanceQrValue(video);
     if (rawValue && rawValue !== lastScannedQrValue) {
       lastScannedQrValue = rawValue;
       await submitAttendanceQr(rawValue);
@@ -223,7 +360,7 @@ async function submitAttendanceQr(rawValue) {
     return;
   }
 
-  if (status) status.textContent = 'Memverifikasi QR dan mencatat presensi...';
+  if (status) status.textContent = 'Memverifikasi QR...';
 
   try {
     const response = await fetch(
@@ -240,16 +377,43 @@ async function submitAttendanceQr(rawValue) {
     if (!result) {
       throw new Error(`Respons server tidak valid (HTTP ${response.status}).`);
     }
-    if (!response.ok || result.status !== 'success') {
-      throw new Error(result.message || 'Presensi gagal dicatat.');
+
+    // ── Phase 1 sukses: server minta verifikasi OTP ──────────────────────────
+    if (result.status === 'pending_verification') {
+      const expiresIn = Number(result.data?.expires_in) || 600;
+      const email = result.data?.email || '';
+      stopAttendanceQrScanner(); // juga clearOtpState()
+      closeModal('modal-scanner');
+      // Set context SETELAH stop scanner (stop memanggil clearOtpState)
+      otpFlowContext = { eventId, meetingId, email };
+      openOtpModal(email, expiresIn);
+      return;
     }
 
+    // ── Phase 1 gagal: QR tidak valid (409 atau error lain) ──────────────────
+    if (!response.ok || result.status !== 'success') {
+      // Reset lastScannedQrValue agar scan QR baru bisa langsung diproses
+      lastScannedQrValue = null;
+      // Cooldown 3 detik — cegah spam ke server jika QR sama masih di depan kamera
+      attendanceErrorCooldown = performance.now() + 3000;
+      const msg = result.message || 'Presensi gagal dicatat.';
+      if (status) status.textContent = msg;
+      showToast(msg, 'error');
+      return;
+    }
+
+    // ── Sukses langsung (tanpa OTP) ──────────────────────────────────────────
     stopAttendanceQrScanner();
-    if (status) status.textContent = 'Presensi berhasil tercatat.';
-    showToast('Presensi QR berhasil dicatat.', 'success');
+    closeModal('modal-scanner');
+    showToast('Presensi berhasil dicatat.', 'success');
+    setTimeout(() => window.location.reload(), 1200);
   } catch (error) {
-    if (status) status.textContent = error.message || 'Presensi gagal dicatat.';
-    showToast(error.message || 'Presensi gagal dicatat.', 'error');
+    // Reset agar QR bisa discan ulang
+    lastScannedQrValue = null;
+    attendanceErrorCooldown = performance.now() + 3000;
+    const msg = error.message || 'Presensi gagal dicatat.';
+    if (status) status.textContent = msg;
+    showToast(msg, 'error');
   }
 }
 
@@ -269,7 +433,206 @@ function stopAttendanceQrScanner() {
   if (video) video.srcObject = null;
   video?.closest('.scanner-frame')?.classList.remove('has-camera');
   attendanceQrDetector = null;
+  attendanceScanCanvas = null;
+  attendanceScanCtx = null;
   attendanceScanBusy = false;
+  attendanceLastScanTime = 0;
+  attendanceErrorCooldown = 0;
+  // Reset OTP state agar tidak ada sisa dari sesi sebelumnya
+  clearOtpState();
+}
+
+// ============================================================
+// OTP flow helpers
+// ============================================================
+
+function clearOtpState() {
+  otpFlowContext = null;
+  otpSubmitting = false;
+  if (otpCountdownInterval !== null) {
+    clearInterval(otpCountdownInterval);
+    otpCountdownInterval = null;
+  }
+}
+
+function openOtpModal(email, expiresIn) {
+  const emailEl = document.getElementById('otp-email-display');
+  const timerEl = document.getElementById('otp-timer');
+  const errorEl = document.getElementById('otp-error');
+  const submitBtn = document.getElementById('otp-submit-btn');
+  const submitLabel = document.getElementById('otp-submit-label');
+  const boxes = document.querySelectorAll('#otp-boxes .otp-box');
+
+  if (!emailEl || !timerEl || boxes.length === 0) return;
+
+  // Reset tampilan
+  if (emailEl) emailEl.textContent = email || '—';
+  if (errorEl) { errorEl.style.display = 'none'; errorEl.textContent = ''; }
+  if (submitBtn) submitBtn.disabled = false;
+  if (submitLabel) submitLabel.textContent = 'Kirim OTP';
+  boxes.forEach(b => { b.value = ''; b.disabled = false; b.classList.remove('otp-box-error'); });
+
+  // Pasang event keyboard navigasi antar kotak (hanya sekali)
+  if (!otpBoxesBound) {
+    otpBoxesBound = true;
+    boxes.forEach((box, idx) => {
+      box.addEventListener('input', () => {
+        // Bersihkan input non-digit
+        box.value = box.value.replace(/\D/g, '').slice(-1);
+        if (box.value && idx < boxes.length - 1) {
+          boxes[idx + 1].focus();
+        }
+      });
+      box.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && !box.value && idx > 0) {
+          boxes[idx - 1].focus();
+        }
+        if (e.key === 'Enter') {
+          submitOtpCode();
+        }
+      });
+      box.addEventListener('paste', (e) => {
+        e.preventDefault();
+        const pasted = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '');
+        [...pasted].slice(0, boxes.length).forEach((ch, i) => {
+          if (boxes[i]) boxes[i].value = ch;
+        });
+        const nextEmpty = [...boxes].findIndex(b => !b.value);
+        (boxes[nextEmpty !== -1 ? nextEmpty : boxes.length - 1]).focus();
+      });
+    });
+  }
+
+  // Mulai countdown
+  if (otpCountdownInterval !== null) clearInterval(otpCountdownInterval);
+  let remaining = Math.max(0, Math.floor(expiresIn));
+
+  function updateTimer() {
+    if (!timerEl) return;
+    const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+    const s = String(remaining % 60).padStart(2, '0');
+    timerEl.textContent = `${m}:${s}`;
+    if (remaining <= 0) {
+      clearInterval(otpCountdownInterval);
+      otpCountdownInterval = null;
+      setOtpExpired();
+    }
+    remaining--;
+  }
+  updateTimer();
+  otpCountdownInterval = setInterval(updateTimer, 1000);
+
+  // Fokus ke kotak pertama setelah modal terbuka
+  const el = document.getElementById('modal-otp');
+  if (el) {
+    el.classList.add('open');
+    setTimeout(() => boxes[0]?.focus(), 100);
+  }
+}
+
+function setOtpExpired() {
+  const errorEl = document.getElementById('otp-error');
+  const submitBtn = document.getElementById('otp-submit-btn');
+  const boxes = document.querySelectorAll('#otp-boxes .otp-box');
+  if (errorEl) {
+    errorEl.textContent = 'Kode OTP telah kedaluwarsa. Silakan scan QR ulang.';
+    errorEl.style.display = 'block';
+  }
+  if (submitBtn) submitBtn.disabled = true;
+  boxes.forEach(b => { b.disabled = true; });
+}
+
+function closeOtpModal() {
+  const el = document.getElementById('modal-otp');
+  if (el) el.classList.remove('open');
+  clearOtpState();
+  // Pastikan lastScannedQrValue direset agar user bisa scan ulang
+  lastScannedQrValue = null;
+}
+
+async function submitOtpCode() {
+  if (otpSubmitting || !otpFlowContext) return;
+
+  const boxes = document.querySelectorAll('#otp-boxes .otp-box');
+  const errorEl = document.getElementById('otp-error');
+  const submitBtn = document.getElementById('otp-submit-btn');
+  const submitLabel = document.getElementById('otp-submit-label');
+
+  const otp = [...boxes].map(b => b.value.trim()).join('');
+  if (otp.length !== 5 || !/^\d{5}$/.test(otp)) {
+    if (errorEl) {
+      errorEl.textContent = 'Masukkan 5 digit kode OTP.';
+      errorEl.style.display = 'block';
+    }
+    boxes[0]?.focus();
+    return;
+  }
+
+  otpSubmitting = true;
+  if (errorEl) { errorEl.style.display = 'none'; errorEl.textContent = ''; }
+  if (submitBtn) submitBtn.disabled = true;
+  if (submitLabel) submitLabel.textContent = 'Memverifikasi...';
+  boxes.forEach(b => { b.disabled = true; b.classList.remove('otp-box-error'); });
+
+  const { eventId, meetingId } = otpFlowContext;
+
+  try {
+    const response = await fetch(
+      `/member/event/${eventId}/meeting/${meetingId}/qr`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ otp }),
+      }
+    );
+    const result = await response.json().catch(() => null);
+
+    if (response.status === 201 && result?.status === 'success') {
+      // Sukses — tutup modal, toast, reload
+      closeOtpModal();
+      showToast('Presensi berhasil dicatat.', 'success');
+      setTimeout(() => window.location.reload(), 1200);
+      return;
+    }
+
+    if (response.status === 422) {
+      // OTP salah — boleh retry
+      const msg = result?.message || 'Kode OTP tidak valid. Silakan coba lagi.';
+      if (errorEl) { errorEl.textContent = msg; errorEl.style.display = 'block'; }
+      boxes.forEach(b => { b.disabled = false; b.classList.add('otp-box-error'); });
+      if (submitBtn) submitBtn.disabled = false;
+      if (submitLabel) submitLabel.textContent = 'Kirim OTP';
+      // Kosongkan dan fokus ulang
+      boxes.forEach(b => { b.value = ''; b.classList.add('otp-box-error'); });
+      boxes[0]?.focus();
+      otpSubmitting = false;
+      return;
+    }
+
+    if (response.status === 410 || response.status === 404) {
+      // Expired atau belum scan — tutup form, arahkan scan ulang
+      const msg = response.status === 410
+        ? (result?.message || 'Sesi OTP telah kedaluwarsa. Silakan scan QR ulang.')
+        : (result?.message || 'Sesi tidak ditemukan. Silakan scan QR ulang.');
+      closeOtpModal();
+      showToast(msg, 'error');
+      lastScannedQrValue = null;
+      return;
+    }
+
+    // Error lain
+    throw new Error(result?.message || `Verifikasi gagal (HTTP ${response.status}).`);
+  } catch (error) {
+    if (errorEl) {
+      errorEl.textContent = error.message || 'Terjadi kesalahan. Silakan coba lagi.';
+      errorEl.style.display = 'block';
+    }
+    boxes.forEach(b => { b.disabled = false; });
+    if (submitBtn) submitBtn.disabled = false;
+    if (submitLabel) submitLabel.textContent = 'Kirim OTP';
+    otpSubmitting = false;
+  }
 }
 
 function renderUserHistory() {
