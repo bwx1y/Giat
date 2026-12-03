@@ -850,11 +850,12 @@
 
     .search-wrap i {
       position: absolute;
-      left: 11px;
+      left: 13px;
       top: 50%;
       transform: translateY(-50%);
       color: var(--slate-400);
       font-size: 13px;
+      pointer-events: none;
     }
 
     .search-wrap input {
@@ -2142,6 +2143,10 @@ input:focus, select:focus, textarea:focus {
   font-size: 13.5px;
   color: var(--slate-400);
   margin-top: 3px;
+}
+
+.search-wrap input {
+  padding-left: 38px !important;
 }
 
 .search-wrap-sm {
