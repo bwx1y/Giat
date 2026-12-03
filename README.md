@@ -142,6 +142,7 @@ Kode QR yang ditampilkan layar PIC bukan sekadar string acak, melainkan **JWT HS
 
 - `JWT_SECRET` harus sama di semua worker/instance; mengganti secret akan membatalkan semua QR yang sedang tayang.
 - QR lama yang tersimpan di `data/qr_*.txt` dari versi sebelumnya (32 karakter hex) otomatis ditolak dan diganti pada `GET` berikutnya — tidak perlu migrasi data.
+- Folder `data/` **tidak dilacak git** dan harus kosong di repo. Isinya (token QR aktif, sesi OTP, `used_codes.txt`) adalah state runtime yang dibuat otomatis oleh `qr_data_dir()` saat pertama kali dipakai, jadi cukup pastikan foldernya ada dan dapat ditulis proses PHP.
 
 ---
 
