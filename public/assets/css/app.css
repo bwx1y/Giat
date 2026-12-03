@@ -647,10 +647,12 @@
       padding: 16px 20px;
       border-bottom: 1px solid var(--slate-100);
       display: flex;
+      flex-direction: row;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 10px;
+      text-align: left;
     }
 
     .card-title {
@@ -1727,11 +1729,13 @@ tbody tr:hover {
   padding: 18px 22px !important;
   border-bottom: 1px solid var(--slate-100) !important;
   display: flex !important;
+  flex-direction: row !important;
   align-items: center !important;
   justify-content: space-between !important;
   gap: 12px !important;
   flex-wrap: wrap !important;
   background: var(--white) !important;
+  text-align: left !important;
 }
 
 .card-title {
