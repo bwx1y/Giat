@@ -5,8 +5,51 @@
   let qrPollTimer = null;
   let qrPollInFlight = false;
   let qrRenderedCode = null;
+  let pendingDeleteConfirmHandler = null;
 
 const QR_ACTIVE_STATUS = 'QR aktif. Kode berganti otomatis setelah presensi berhasil atau masa berlakunya habis.';
+
+function clearDeleteConfirmState() {
+  pendingDeleteConfirmHandler = null;
+  const confirmButton = document.getElementById('confirm-delete-action');
+  if (confirmButton) confirmButton.disabled = false;
+}
+
+function openDeleteConfirmModal({ title, messageHtml, onConfirm }) {
+  const titleEl = document.getElementById('delete-confirm-title');
+  const messageEl = document.getElementById('delete-confirm-message');
+  const confirmButton = document.getElementById('confirm-delete-action');
+
+  if (!titleEl || !messageEl || !confirmButton) {
+    if (typeof onConfirm === 'function') {
+      return Promise.resolve(onConfirm());
+    }
+    return;
+  }
+
+  titleEl.textContent = title || 'Konfirmasi Hapus';
+  messageEl.innerHTML = messageHtml || 'Yakin ingin menghapus data ini?';
+  confirmButton.disabled = false;
+  pendingDeleteConfirmHandler = onConfirm;
+  openModal('modal-delete-confirm');
+}
+
+async function confirmDeleteAction() {
+  if (typeof pendingDeleteConfirmHandler !== 'function') return;
+
+  const confirmButton = document.getElementById('confirm-delete-action');
+  const handler = pendingDeleteConfirmHandler;
+  if (confirmButton) confirmButton.disabled = true;
+
+  try {
+    const shouldClose = await handler();
+    if (shouldClose !== false) {
+      closeModal('modal-delete-confirm');
+    }
+  } finally {
+    if (confirmButton) confirmButton.disabled = false;
+  }
+}
 
 function toggleCustomMemberSelect(event) {
   if (event) {
