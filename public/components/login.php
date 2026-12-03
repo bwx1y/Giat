@@ -1,7 +1,9 @@
 <div id="login-page" class="d-flex min-vh-100 w-100 align-items-center justify-content-center">
   <div class="login-card w-100">
     <div class="login-logo">
-      <div class="logo-icon"><i class="fa-solid fa-qrcode"></i></div>
+      <div class="logo-icon">
+        <img src="/assets/image/logo.png" alt="Logo GIAT" />
+      </div>
       <h1>GIAT</h1>
       <p>Multi-Event & Smart Attendance System</p>
     </div>
