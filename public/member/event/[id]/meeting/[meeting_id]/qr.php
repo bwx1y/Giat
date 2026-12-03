@@ -418,7 +418,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'meeting_id' => $meetingId,
         'event_id'   => $eventId,
         'created_at' => time(),
-        'expires_at' => time() + 600,
+        'expires_at' => time() + 120,
     ];
 
     if (file_put_contents($otpPath, json_encode($otpPayload), LOCK_EX) === false) {
@@ -437,7 +437,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div style='background:#f1f5f9;border-radius:8px;padding:16px;text-align:center;font-size:28px;font-weight:700;letter-spacing:8px;color:#1d4ed8;margin:20px 0;'>
                 {$otpCode}
             </div>
-            <p style='color:#64748b;font-size:12px;'>Kode ini berlaku selama 10 menit dan hanya dapat digunakan satu kali.</p>
+            <p style='color:#64748b;font-size:12px;'>Kode ini berlaku selama 2 menit dan hanya dapat digunakan satu kali.</p>
         </div>
     ";
 
@@ -469,7 +469,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'user_id'    => $userId,
             'meeting_id' => $meetingId,
             'event_id'   => $eventId,
-            'expires_in' => 600,
+            'expires_in' => 120,
         ],
     ], 200);
 }
