@@ -3,7 +3,7 @@ global $applicationDb;
 
 $userEventRole = user_role_event(1);
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && verify_csrf()) {
     $applicationDb->query("REFRESH MATERIALIZED VIEW CONCURRENTLY mv_user_dashboard_member;");
 }
 

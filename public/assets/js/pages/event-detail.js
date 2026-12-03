@@ -3,6 +3,49 @@
 // ============================================================
 
   let qrEventSource = null;
+  let pendingDeleteConfirmHandler = null;
+
+function clearDeleteConfirmState() {
+  pendingDeleteConfirmHandler = null;
+  const confirmButton = document.getElementById('confirm-delete-action');
+  if (confirmButton) confirmButton.disabled = false;
+}
+
+function openDeleteConfirmModal({ title, messageHtml, onConfirm }) {
+  const titleEl = document.getElementById('delete-confirm-title');
+  const messageEl = document.getElementById('delete-confirm-message');
+  const confirmButton = document.getElementById('confirm-delete-action');
+
+  if (!titleEl || !messageEl || !confirmButton) {
+    if (typeof onConfirm === 'function') {
+      return Promise.resolve(onConfirm());
+    }
+    return;
+  }
+
+  titleEl.textContent = title || 'Konfirmasi Hapus';
+  messageEl.innerHTML = messageHtml || 'Yakin ingin menghapus data ini?';
+  confirmButton.disabled = false;
+  pendingDeleteConfirmHandler = onConfirm;
+  openModal('modal-delete-confirm');
+}
+
+async function confirmDeleteAction() {
+  if (typeof pendingDeleteConfirmHandler !== 'function') return;
+
+  const confirmButton = document.getElementById('confirm-delete-action');
+  const handler = pendingDeleteConfirmHandler;
+  if (confirmButton) confirmButton.disabled = true;
+
+  try {
+    const shouldClose = await handler();
+    if (shouldClose !== false) {
+      closeModal('modal-delete-confirm');
+    }
+  } finally {
+    if (confirmButton) confirmButton.disabled = false;
+  }
+}
 
 function toggleCustomMemberSelect(event) {
   if (event) {
@@ -122,18 +165,25 @@ document.addEventListener('click', function(e) {
 });
 
 function deleteEventMember(eventId, userId) {
-  if (!window.confirm('Hapus anggota ini dari event?')) return;
-
-  fetch(`/event/${encodeURIComponent(eventId)}`, {
-    method: 'DELETE',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-    body: new URLSearchParams({ member_id: String(userId) }),
-  })
-    .then(response => {
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      window.location.reload();
-    })
-    .catch(error => showToast(`Gagal menghapus anggota: ${error.message}`, 'error'));
+  openDeleteConfirmModal({
+    title: 'Hapus Anggota Event',
+    messageHtml: 'Yakin ingin menghapus anggota ini dari event?',
+    onConfirm: async () => {
+      try {
+        const response = await fetch(`/event/${encodeURIComponent(eventId)}`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: new URLSearchParams({ member_id: String(userId) }),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        window.location.reload();
+        return true;
+      } catch (error) {
+        showToast(`Gagal menghapus anggota: ${error.message}`, 'error');
+        return false;
+      }
+    },
+  });
 }
 
 function renderEventDetail(eventId) {
@@ -378,14 +428,54 @@ function editSubEventPrompt(evId, subId) {
 }
 
 function deleteSubEvent(evId, subId) {
-  if (!confirm('Hapus Sub Event ini?')) return;
-  const ev = eventsData.find(e => e.id === evId);
-  if (!ev) return;
-  ev.subEvents = ev.subEvents.filter(s => s.id !== subId);
-  if (currentPage === 'event-detail') renderEventDetail(evId);
-  if (currentPage === 'admin-dashboard') renderAdminDashboard();
-  renderDashboardStats();
-  showToast('Sub Event berhasil dihapus', 'info');
+  const dbSub = Array.isArray(window.dbEventMeetings)
+    ? window.dbEventMeetings.find(s => Number(s.id) === Number(subId))
+    : null;
+  const mockEv = eventsData.find(e => Number(e.id) === Number(evId));
+  const mockSub = mockEv?.subEvents?.find(s => Number(s.id) === Number(subId));
+  const subTitle = dbSub?.title || mockSub?.name || '';
+  const messageHtml = subTitle
+    ? `Yakin ingin menghapus sub event <strong>${escapeToastText(subTitle)}</strong>?`
+    : 'Yakin ingin menghapus Sub Event ini?';
+
+  openDeleteConfirmModal({
+    title: 'Hapus Sub Event',
+    messageHtml,
+    onConfirm: async () => {
+      if (Array.isArray(window.dbEventMeetings)) {
+        const endpoint = currentRole === 'superadmin'
+          ? `/admin/event/${encodeURIComponent(evId)}/meeting/${encodeURIComponent(subId)}/delete`
+          : `/member/event/${encodeURIComponent(evId)}/meeting/${encodeURIComponent(subId)}/delete`;
+
+        try {
+          const response = await fetch(endpoint, {
+            method: 'DELETE',
+            credentials: 'same-origin',
+          });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+          window.dbEventMeetings = window.dbEventMeetings.filter(
+            s => Number(s.id) !== Number(subId)
+          );
+          if (currentPage === 'event-detail') renderEventDetail(evId);
+          showToast('Sub Event berhasil dihapus.', 'success');
+          return true;
+        } catch (error) {
+          showToast(`Gagal menghapus sub event: ${error.message}`, 'error');
+          return false;
+        }
+      }
+
+      const ev = eventsData.find(e => e.id === evId);
+      if (!ev) return true;
+      ev.subEvents = ev.subEvents.filter(s => s.id !== subId);
+      if (currentPage === 'event-detail') renderEventDetail(evId);
+      if (currentPage === 'admin-dashboard') renderAdminDashboard();
+      renderDashboardStats();
+      showToast('Sub Event berhasil dihapus', 'info');
+      return true;
+    },
+  });
 }
 
 function openSubEventDetail(evId, subId) {
@@ -659,6 +749,15 @@ function submitManualAttendancePost(userId, action, participantName) {
   input.name = 'user_id';
   input.value = userId;
   form.appendChild(input);
+
+  if (window.csrfToken) {
+    const csrfInput = document.createElement('input');
+    csrfInput.type = 'hidden';
+    csrfInput.name = 'csrf_token';
+    csrfInput.value = window.csrfToken;
+    form.appendChild(csrfInput);
+  }
+
   document.body.appendChild(form);
   form.submit();
 }

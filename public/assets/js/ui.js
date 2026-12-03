@@ -45,6 +45,9 @@ function closeModal(id) {
     clearOtpState();
     lastScannedQrValue = null;
   }
+  if (id === 'modal-delete-confirm' && typeof clearDeleteConfirmState === 'function') {
+    clearDeleteConfirmState();
+  }
 }
 
 function toggleSidebar() {

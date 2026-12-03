@@ -7,3 +7,4 @@ require_once __DIR__ . '/modals/modal-otp.php';
 require_once __DIR__ . '/modals/modal-add-member.php';
 require_once __DIR__ . '/modals/modal-edit-member.php';
 require_once __DIR__ . '/modals/modal-delete-member.php';
+require_once __DIR__ . '/modals/modal-delete-confirm.php';
