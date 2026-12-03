@@ -36,3 +36,6 @@ composer.phar
 # Temporary / Cache
 tmp/
 temp/
+
+# Runtime data (dibuat otomatis oleh aplikasi saat pertama dipakai)
+data/
