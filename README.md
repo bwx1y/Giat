@@ -12,7 +12,7 @@ Banyak program kerja di organisasi kemahasiswaan tidak berjalan secara optimal a
 
 ## ✨ Fitur Utama
 
-- 📱 **Presensi QR Code Otomatis**: Pencatatan kehadiran rapat dan kegiatan secara cepat, presisi, dan terverifikasi.
+- 📱 **Presensi QR Code Otomatis**: Pencatatan kehadiran rapat dan kegiatan secara cepat, presisi, dan terverifikasi. Kode QR ditandatangani JWT dan **kedaluwarsa otomatis** (default 5 menit), sehingga kode lama tidak dapat dipakai ulang.
 - 🛠️ **Presensi Manual Admin**: Mekanisme cadangan (*fallback*) bagi pengurus untuk menangani kendala teknis perangkat di lapangan.
 - 🎮 **Gamifikasi & Sistem Poin**: Mendorong budaya aktif melalui kalkulasi poin otomatis:
   - `+3` poin untuk setiap kehadiran rapat/kegiatan.
@@ -28,7 +28,7 @@ Banyak program kerja di organisasi kemahasiswaan tidak berjalan secara optimal a
 - **Frontend**: HTML5, CSS3, JavaScript (Bootstrap)
 - **Backend**: PHP (Native)
 - **Database**: PostgreSQL (via PDO `pdo_pgsql`)
-- **Tools & Libraries**: HTML5-QRCode Scanner, Chart.js
+- **Tools & Libraries**: HTML5-QRCode Scanner, jsQR, Chart.js, JWT HS256 (native HMAC, tanpa dependency)
 
 ---
 
@@ -51,7 +51,12 @@ DB_NAME=pbl_db
 DB_USER=postgres
 DB_PASS=password_anda
 LOG_MAX_SIZE=5M
+JWT_SECRET=ganti_dengan_secret_acak_panjang
+QR_TOKEN_TTL=300
 ```
+
+- `JWT_SECRET` — kunci HMAC-SHA256 untuk menandatangani token QR. **Wajib** diganti di produksi; bila kosong, sistem memakai fallback bawaan yang tidak aman.
+- `QR_TOKEN_TTL` — masa berlaku token QR dalam detik (default `300` = 5 menit).
 
 ### 3. Migrasi Database
 Jalankan migrasi untuk membuat tabel dan struktur skema:
@@ -105,6 +110,39 @@ Sistem routing berbasis file (`router.php`) di dalam folder `public/`:
 ```bash
 find . -name "*.php" -not -path "*/.*" -exec php -l {} +
 ```
+
+### 8. QR Presensi Bertanda Tangan (JWT)
+
+Kode QR yang ditampilkan layar PIC bukan sekadar string acak, melainkan **JWT HS256** yang ditandatangani server. Isi QR dapat dipindai tanpa akses database, namun hanya token sah yang diterima.
+
+**Klaim token:**
+
+| Klaim | Isi |
+|---|---|
+| `ev` | ID event |
+| `mt` | ID meeting (sub event) |
+| `iat` | Waktu terbit (epoch detik) |
+| `exp` | Waktu kedaluwarsa (epoch detik) |
+
+**Alur:**
+
+1. `GET /member/event/{id}/meeting/{id}/qr` mengembalikan token aktif dari `data/qr_<meeting_id>.txt`.
+2. Bila file kosong, token sudah dipakai, atau `exp` lewat — server menerbitkan token baru secara otomatis.
+3. Member memindai QR; klien membaca klaim `ev`/`mt` untuk routing lalu mengirim token apa adanya ke `POST` endpoint yang sama.
+4. Server memverifikasi tanda tangan, `exp` (toleransi 30 detik), serta kecocokan `ev`/`mt` dengan URL — sebelum mencocokkan token dengan file aktif.
+5. Token baru ditandai terpakai (`data/used_codes.txt`) **setelah** OTP terverifikasi, sehingga QR berganti hanya ketika presensi benar-benar tercatat.
+
+**Mengapa JWT, bukan kode acak biasa:**
+
+- **Expiry nyata** — QR lama tidak bisa dipakai selamanya; berganti otomatis tiap `QR_TOKEN_TTL` detik.
+- **Tanpa state untuk validasi awal** — tanda tangan bisa diperiksa tanpa membaca file, sehingga penyalahgunaan (token event/meeting lain, token diubah) langsung ditolak `409`.
+- **Klaim terikat konteks** — token meeting 96 tidak berlaku di URL meeting 97.
+
+**Konsekuensi operasional:**
+
+- `JWT_SECRET` harus sama di semua worker/instance; mengganti secret akan membatalkan semua QR yang sedang tayang.
+- QR lama yang tersimpan di `data/qr_*.txt` dari versi sebelumnya (32 karakter hex) otomatis ditolak dan diganti pada `GET` berikutnya — tidak perlu migrasi data.
+- Folder `data/` **tidak dilacak git** dan harus kosong di repo. Isinya (token QR aktif, sesi OTP, `used_codes.txt`) adalah state runtime yang dibuat otomatis oleh `qr_data_dir()` saat pertama kali dipakai, jadi cukup pastikan foldernya ada dan dapat ditulis proses PHP.
 
 ---
 

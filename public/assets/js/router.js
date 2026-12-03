@@ -56,7 +56,7 @@ function pageFromLocation() {
 
 function navTo(pageId, historyMode = 'push') {
   if (pageId !== currentPage) {
-    if (typeof stopQrEventStream === 'function') stopQrEventStream();
+    if (typeof stopQrPolling === 'function') stopQrPolling();
     if (typeof stopAttendanceQrScanner === 'function') stopAttendanceQrScanner();
   }
 
