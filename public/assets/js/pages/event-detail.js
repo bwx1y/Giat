@@ -2,50 +2,11 @@
 // pages/event-detail.js — Detail event, sub event CRUD, QR
 // ============================================================
 
-  let qrEventSource = null;
-  let pendingDeleteConfirmHandler = null;
+  let qrPollTimer = null;
+  let qrPollInFlight = false;
+  let qrRenderedCode = null;
 
-function clearDeleteConfirmState() {
-  pendingDeleteConfirmHandler = null;
-  const confirmButton = document.getElementById('confirm-delete-action');
-  if (confirmButton) confirmButton.disabled = false;
-}
-
-function openDeleteConfirmModal({ title, messageHtml, onConfirm }) {
-  const titleEl = document.getElementById('delete-confirm-title');
-  const messageEl = document.getElementById('delete-confirm-message');
-  const confirmButton = document.getElementById('confirm-delete-action');
-
-  if (!titleEl || !messageEl || !confirmButton) {
-    if (typeof onConfirm === 'function') {
-      return Promise.resolve(onConfirm());
-    }
-    return;
-  }
-
-  titleEl.textContent = title || 'Konfirmasi Hapus';
-  messageEl.innerHTML = messageHtml || 'Yakin ingin menghapus data ini?';
-  confirmButton.disabled = false;
-  pendingDeleteConfirmHandler = onConfirm;
-  openModal('modal-delete-confirm');
-}
-
-async function confirmDeleteAction() {
-  if (typeof pendingDeleteConfirmHandler !== 'function') return;
-
-  const confirmButton = document.getElementById('confirm-delete-action');
-  const handler = pendingDeleteConfirmHandler;
-  if (confirmButton) confirmButton.disabled = true;
-
-  try {
-    const shouldClose = await handler();
-    if (shouldClose !== false) {
-      closeModal('modal-delete-confirm');
-    }
-  } finally {
-    if (confirmButton) confirmButton.disabled = false;
-  }
-}
+const QR_ACTIVE_STATUS = 'QR aktif. Kode berganti otomatis setelah presensi berhasil atau masa berlakunya habis.';
 
 function toggleCustomMemberSelect(event) {
   if (event) {
@@ -849,70 +810,74 @@ function openQrForCurrentSubEvent() {
   container.replaceChildren();
   status.textContent = 'Menghubungkan ke server QR...';
   openModal('modal-qr');
-  stopQrEventStream();
-
-  const source = new EventSource(
-    `/member/event/${eventId}/meeting/${meetingId}/qr`
-  );
-  qrEventSource = source;
-
-  source.addEventListener('qr_code', eventMessage => {
-    if (qrEventSource !== source) return;
-
-    try {
-      const payload = JSON.parse(eventMessage.data);
-      if (
-        typeof payload.code !== 'string'
-        || Number(payload.event_id) !== eventId
-        || Number(payload.meeting_id) !== meetingId
-      ) {
-        throw new Error('Data QR dari server tidak valid.');
-      }
-      if (typeof QRCode !== 'function') {
-        throw new Error('Library pembuat QR tidak tersedia.');
-      }
-
-      container.replaceChildren();
-      new QRCode(container, {
-        text: JSON.stringify({
-          type: 'giat-attendance',
-          event_id: eventId,
-          meeting_id: meetingId,
-          code: payload.code,
-        }),
-        width: 180,
-        height: 180,
-        colorDark: '#0f172a',
-        colorLight: '#ffffff',
-        correctLevel: QRCode.CorrectLevel.H,
-      });
-      status.textContent = 'QR aktif. Kode akan berubah setelah presensi berhasil.';
-    } catch (error) {
-      status.textContent = error.message || 'Gagal menampilkan QR dari server.';
-    }
-  });
-
-  source.addEventListener('qr_error', eventMessage => {
-    if (qrEventSource !== source) return;
-    try {
-      const payload = JSON.parse(eventMessage.data);
-      status.textContent = payload.message || 'Server gagal membuat QR.';
-    } catch {
-      status.textContent = 'Server gagal membuat QR.';
-    }
-  });
-
-  source.onopen = () => {
-    if (qrEventSource === source) status.textContent = 'Terhubung. Menunggu kode QR...';
-  };
-  source.onerror = () => {
-    if (qrEventSource === source) status.textContent = 'Koneksi terputus; mencoba menyambungkan kembali...';
-  };
+  startQrPolling(eventId, meetingId);
 }
 
-function stopQrEventStream() {
-  if (qrEventSource) {
-    qrEventSource.close();
-    qrEventSource = null;
+function renderQrPayload(eventId, meetingId, payload) {
+  const container = document.getElementById('qr-canvas');
+  const status = document.getElementById('qr-stream-status');
+
+  if (
+    typeof payload.code !== 'string'
+    || payload.code.split('.').length !== 3
+    || Number(payload.event_id) !== eventId
+    || Number(payload.meeting_id) !== meetingId
+  ) {
+    throw new Error('Data QR dari server tidak valid.');
+  }
+  if (typeof QRCode !== 'function') {
+    throw new Error('Library pembuat QR tidak tersedia.');
+  }
+
+  container.replaceChildren();
+  new QRCode(container, {
+    text: payload.code,
+    width: 300,
+    height: 300,
+    colorDark: '#0f172a',
+    colorLight: '#ffffff',
+    correctLevel: QRCode.CorrectLevel.M,
+  });
+  if (status) status.textContent = QR_ACTIVE_STATUS;
+}
+
+function startQrPolling(eventId, meetingId) {
+  stopQrPolling();
+  qrRenderedCode = null;
+
+  const poll = async () => {
+    if (qrPollInFlight) return;
+    qrPollInFlight = true;
+    try {
+      const response = await fetch(
+        `/member/event/${eventId}/meeting/${meetingId}/qr`,
+        { headers: { Accept: 'application/json' }, credentials: 'same-origin' }
+      );
+      const result = await response.json().catch(() => null);
+      if (!result || result.status !== 'success') {
+        throw new Error(result?.message || `HTTP ${response.status}`);
+      }
+      if (result.data.code !== qrRenderedCode) {
+        renderQrPayload(eventId, meetingId, result.data);
+        qrRenderedCode = result.data.code;
+      }
+      const status = document.getElementById('qr-stream-status');
+      if (status) status.textContent = QR_ACTIVE_STATUS;
+    } catch (error) {
+      const status = document.getElementById('qr-stream-status');
+      if (status) status.textContent = `Koneksi terputus; mencoba lagi... (${error.message})`;
+    } finally {
+      qrPollInFlight = false;
+    }
+  };
+
+  poll();
+  qrPollTimer = setInterval(poll, 1000);
+}
+
+function stopQrPolling() {
+  if (qrPollTimer !== null) {
+    clearInterval(qrPollTimer);
+    qrPollTimer = null;
   }
 }

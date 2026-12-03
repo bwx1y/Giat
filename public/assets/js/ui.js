@@ -35,7 +35,7 @@ function closeModal(id) {
   const el = document.getElementById(id);
   if (el) el.classList.remove('open');
   if (id === 'modal-qr') {
-    stopQrEventStream();
+    stopQrPolling();
   }
   if (id === 'modal-scanner') {
     stopAttendanceQrScanner();

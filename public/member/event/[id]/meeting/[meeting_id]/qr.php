@@ -60,22 +60,87 @@ if (!function_exists('qr_data_dir')) {
         return $code;
     }
 
-    function qr_generate_code(int $meetingId): string
+    function qr_token_ttl(): int
     {
-        $used    = qr_used_codes();
-        $current = qr_current_code($meetingId);
-        $path    = qr_code_path($meetingId);
+        $ttl = (int) (getenv('QR_TOKEN_TTL') ?: 0);
+        return $ttl > 0 ? $ttl : 300;
+    }
 
-        for ($attempt = 0; $attempt < 10; $attempt++) {
-            $code = bin2hex(random_bytes(16)); // 128-bit, 32 karakter hex
-            if (isset($used[$code]) || $code === $current) {
-                continue;
-            }
-            file_put_contents($path, $code, LOCK_EX);
-            return $code;
+    /**
+     * Toleransi setelah exp agar pemindaian tepat di detik terakhir tidak gagal.
+     */
+    function qr_token_grace(): int
+    {
+        return 30;
+    }
+
+    /**
+     * Verifikasi token QR (tanda tangan HS256 + exp + kepemilikan event/meeting).
+     *
+     * @param int $leeway Toleransi detik setelah exp. Penyajian token (GET) memakai 0
+     *                    agar QR berganti tepat saat kedaluwarsa; penerimaan scan (POST)
+     *                    memakai qr_token_grace() untuk menoleransi jeda pindai→kirim.
+     */
+    function qr_token_claims(string $token, int $eventId, int $meetingId, int $leeway = 0): ?array
+    {
+        $claims = jwt_decode($token, null, $leeway);
+        if (!is_array($claims)) {
+            return null;
+        }
+        if ((int) ($claims['ev'] ?? 0) !== $eventId || (int) ($claims['mt'] ?? 0) !== $meetingId) {
+            return null;
+        }
+        return $claims;
+    }
+
+    /**
+     * Token aktif untuk meeting: kosong bila belum ada, sudah terpakai, atau kedaluwarsa.
+     */
+    function qr_valid_code(int $meetingId, int $eventId): string
+    {
+        $code = qr_current_code($meetingId);
+        if ($code === '' || isset(qr_used_codes()[$code])) {
+            return '';
+        }
+        return qr_token_claims($code, $eventId, $meetingId) === null ? '' : $code;
+    }
+
+    function qr_generate_code(int $meetingId, int $eventId): string
+    {
+        $path   = qr_code_path($meetingId);
+        $handle = fopen($path, 'c+');
+        if ($handle === false) {
+            throw new RuntimeException('Gagal membuka file kode QR');
         }
 
-        throw new RuntimeException('Gagal membuat kode QR unik');
+        flock($handle, LOCK_EX);
+        try {
+            $used    = qr_used_codes();
+            $current = trim((string) stream_get_contents($handle));
+
+            // Loop lain (tab PIC kedua) mungkin sudah membuat kode baru.
+            if (
+                $current !== ''
+                && !isset($used[$current])
+                && qr_token_claims($current, $eventId, $meetingId) !== null
+            ) {
+                return $current;
+            }
+
+            $token = jwt_encode([
+                'ev' => $eventId,
+                'mt' => $meetingId,
+            ], null, qr_token_ttl());
+
+            ftruncate($handle, 0);
+            rewind($handle);
+            fwrite($handle, $token);
+            fflush($handle);
+            return $token;
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
     }
 
     function qr_mark_used(string $code): void
@@ -113,64 +178,25 @@ if (!$meetingStmt->fetchColumn()) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    // Release the session lock before keeping the SSE connection open.
-    if (session_status() === PHP_SESSION_ACTIVE) {
-        session_write_close();
+    header('Cache-Control: no-store');
+
+    try {
+        $code = qr_valid_code($meetingId, $eventId);
+        if ($code === '') {
+            $code = qr_generate_code($meetingId, $eventId);
+        }
+    } catch (Throwable $e) {
+        qr_json(['status' => 'error', 'message' => $e->getMessage()], 500);
     }
 
-    header('Content-Type: text/event-stream');
-    header('Cache-Control: no-cache');
-    header('Connection: keep-alive');
-    header('X-Accel-Buffering: no');
-
-    set_time_limit(0);
-
-    while (ob_get_level() > 0) {
-        ob_end_flush();
-    }
-
-    echo "retry: 3000\n\n";
-    flush();
-
-    $lastCode = '';
-
-    while (true) {
-        if (connection_aborted()) {
-            break;
-        }
-
-        try {
-            $code = qr_current_code($meetingId);
-            if ($code === '' || isset(qr_used_codes()[$code])) {
-                $code = qr_generate_code($meetingId);
-            }
-        } catch (Throwable $e) {
-            echo "event: qr_error\n";
-            echo "data: " . json_encode(['message' => $e->getMessage()]) . "\n\n";
-            flush();
-            sleep(2);
-            continue;
-        }
-
-        if ($code !== $lastCode) {
-            $lastCode = $code;
-            echo "event: qr_code\n";
-            echo "data: " . json_encode([
-                'code'       => $code,
-                'meeting_id' => $meetingId,
-                'event_id'   => $eventId,
-            ]) . "\n\n";
-            flush();
-        }
-
-        // Heartbeat: tanpa write, PHP tak pernah mendeteksi klien putus
-        echo ": ping\n\n";
-        flush();
-
-        sleep(2);
-    }
-
-    exit;
+    qr_json([
+        'status' => 'success',
+        'data'   => [
+            'code'       => $code,
+            'meeting_id' => $meetingId,
+            'event_id'   => $eventId,
+        ],
+    ]);
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -187,6 +213,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $userId = (int) ($_SESSION['user_id'] ?? 0);
     if ($userId <= 0) {
         qr_json(['status' => 'error', 'message' => 'Login diperlukan'], 401);
+    }
+
+    if (!has_role('Member')) {
+        qr_json(['status' => 'error', 'message' => 'Hanya anggota yang dapat melakukan presensi'], 403);
     }
 
     $action   = strtolower(trim((string) ($data['action'] ?? '')));
@@ -272,6 +302,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         @unlink($otpPath);
 
+        // Konsumsi kode QR HANYA setelah presensi terverifikasi: layar PIC berganti QR.
+        $verifiedQr = (string) ($otpState['qr_code'] ?? '');
+        if ($verifiedQr !== '') {
+            if (!isset(qr_used_codes()[$verifiedQr])) {
+                qr_mark_used($verifiedQr);
+            }
+            $qrHandle = @fopen(qr_code_path($meetingId), 'c+');
+            if ($qrHandle !== false) {
+                flock($qrHandle, LOCK_EX);
+                if (trim((string) stream_get_contents($qrHandle)) === $verifiedQr) {
+                    ftruncate($qrHandle, 0);
+                    fflush($qrHandle);
+                }
+                flock($qrHandle, LOCK_UN);
+                fclose($qrHandle);
+            }
+        }
+
         qr_json([
             'status'  => 'success',
             'message' => 'Presensi berhasil diverifikasi',
@@ -289,6 +337,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         qr_json(['status' => 'error', 'message' => 'Field code wajib diisi'], 400);
     }
 
+    // Token harus bertanda tangan sah dan belum lewat masa berlaku (toleransi singkat).
+    if (qr_token_claims($rawCode, $eventId, $meetingId, qr_token_grace()) === null) {
+        qr_json(['status' => 'error', 'message' => 'Kode QR tidak valid atau sudah kedaluwarsa'], 409);
+    }
+
     $handle = fopen(qr_code_path($meetingId), 'c+');
     if ($handle === false) {
         qr_json(['status' => 'error', 'message' => 'Gagal membaca kode QR'], 500);
@@ -297,9 +350,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     flock($handle, LOCK_EX);
     $current = trim((string) stream_get_contents($handle));
 
-    $reject = static function () use ($handle): void {
-        flock($handle, LOCK_UN);
-        fclose($handle);
+    $release = static function () use (&$handle): void {
+        if ($handle) {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+            $handle = null;
+        }
+    };
+
+    $reject = static function () use (&$handle, &$release): void {
+        $release();
     };
 
     if ($current === '' || !hash_equals($current, $rawCode)) {
@@ -311,6 +371,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $reject();
         qr_json(['status' => 'error', 'message' => 'Kode QR tidak valid atau sudah digunakan'], 409);
     }
+
+    // Jangan tahan lock file selama query DB + kirim email.
+    $release();
 
     $existingStmt = $applicationDb->prepare("
         SELECT id FROM user_meetings
@@ -395,13 +458,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         qr_json(['status' => 'error', 'message' => 'Gagal mengirim kode verifikasi ke email: ' . $e->getMessage()], 500);
     }
 
-    // Sekali pakai global: kosongkan kode QR aktif agar layar PIC berganti QR baru
-    ftruncate($handle, 0);
-    fflush($handle);
-    flock($handle, LOCK_UN);
-    fclose($handle);
-    qr_mark_used($rawCode);
-
+    // Kode QR TIDAK dikonsumsi di sini — baru dikonsumsi setelah OTP terverifikasi,
+    // agar anggota lain masih bisa scan QR yang sama sebelum presensi tercatat.
     qr_json([
         'status'  => 'pending_verification',
         'step'    => 'verify_otp',
