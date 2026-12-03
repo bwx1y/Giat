@@ -8,6 +8,12 @@ if (empty($eventId)) {
     exit;
 }
 
+$creatorEventMember = user_role_event((int) $eventId);
+if (!has_role('Admin') && ($creatorEventMember['role'] ?? null) !== 'Admin') {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
 $body = validate([
     'title' => 'required|max:255',
     'location' => 'max:255',
@@ -16,19 +22,44 @@ $body = validate([
     'status' => 'in:Not started,In progress,Completed,Cancelled'
 ], '/admin/event/' . $eventId . '/meeting/create');
 
-$stmt = $applicationDb->prepare('
-    INSERT INTO meetings (event_id, title, location, start_date, end_date, status) 
-    VALUES (:event_id, :title, :location, :start_date, :end_date, :status)
-');
+$applicationDb->beginTransaction();
+try {
+    $stmt = $applicationDb->prepare('
+        INSERT INTO meetings (event_id, title, location, start_date, end_date, status) 
+        VALUES (:event_id, :title, :location, :start_date, :end_date, :status)
+        RETURNING id
+    ');
 
-$stmt->execute([
-    'event_id' => $eventId,
-    'title' => $body['title'],
-    'location' => $body['location'] ?? null,
-    'start_date' => $body['start_date'],
-    'end_date' => $body['end_date'],
-    'status' => $body['status'] ?? 'Not started',
-]);
+    $stmt->execute([
+        'event_id' => $eventId,
+        'title' => $body['title'],
+        'location' => $body['location'] ?? null,
+        'start_date' => $body['start_date'],
+        'end_date' => $body['end_date'],
+        'status' => $body['status'] ?? 'Not started',
+    ]);
+
+    $newMeetingId = (int) $stmt->fetchColumn();
+    $creatorUserId = (int) ($creatorEventMember['user_id'] ?? ($_SESSION['user_id'] ?? 0));
+
+    if ($newMeetingId > 0 && $creatorUserId > 0 && $creatorEventMember !== null) {
+        $attendStmt = $applicationDb->prepare("
+            INSERT INTO user_meetings (user_id, meeting_id, attendance_method)
+            VALUES (:user_id, :meeting_id, 'Manually')
+        ");
+        $attendStmt->execute([
+            'user_id' => $creatorUserId,
+            'meeting_id' => $newMeetingId,
+        ]);
+    }
+
+    $applicationDb->commit();
+} catch (Throwable $e) {
+    if ($applicationDb->inTransaction()) {
+        $applicationDb->rollBack();
+    }
+    throw $e;
+}
 
 header('Location: /admin/event/' . $eventId . '/meeting');
 exit;
