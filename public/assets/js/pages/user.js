@@ -329,8 +329,8 @@ async function scanAttendanceQrFrame() {
     attendanceScanFrame = requestAnimationFrame(scanAttendanceQrFrame);
     return;
   }
-  // Jika baru saja error, tahan deteksi selama cooldown
-  if (now < attendanceErrorCooldown) {
+  // Jika baru saja error atau modal notifikasi sedang terbuka, tahan deteksi
+  if (now < attendanceErrorCooldown || document.getElementById('modal-toast')?.classList.contains('open')) {
     attendanceScanFrame = requestAnimationFrame(scanAttendanceQrFrame);
     return;
   }
@@ -440,7 +440,7 @@ async function submitAttendanceQr(rawValue) {
 
     // ── Phase 1 sukses: server minta verifikasi OTP ──────────────────────────
     if (result.status === 'pending_verification') {
-      const expiresIn = Number(result.data?.expires_in) || 600;
+      const expiresIn = Number(result.data?.expires_in) || 120;
       const email = result.data?.email || '';
       stopAttendanceQrScanner(); // juga clearOtpState()
       closeModal('modal-scanner');

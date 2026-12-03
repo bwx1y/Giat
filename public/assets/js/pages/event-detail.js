@@ -96,7 +96,7 @@ function escapeToastText(value) {
 document.addEventListener('DOMContentLoaded', function() {
   if (typeof window.eventMemberAddedName === 'string' && window.eventMemberAddedName) {
     showToast(
-      `Peserta "${escapeToastText(window.eventMemberAddedName)}" berhasil ditambahkan`,
+      `Peserta "${window.eventMemberAddedName}" berhasil ditambahkan`,
       'success'
     );
   }

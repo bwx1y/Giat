@@ -16,7 +16,7 @@
         <input class="otp-box" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" aria-label="Digit OTP ke-5" />
       </div>
       <p class="otp-countdown" id="otp-countdown" role="status">
-        Berlaku selama <strong id="otp-timer">10:00</strong>
+        Berlaku selama <strong id="otp-timer">02:00</strong>
       </p>
       <p class="otp-error" id="otp-error" role="alert" style="display:none;"></p>
     </div>
