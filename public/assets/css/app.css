@@ -1385,8 +1385,8 @@
     }
 
     #qr-canvas {
-      width: 196px;
-      height: 196px;
+      width: 322px;
+      height: 322px;
       border-radius: var(--radius-md);
       border: 3px solid var(--blue-100);
       padding: 8px;

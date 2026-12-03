@@ -13,6 +13,8 @@ let attendanceScannerGeneration = 0;
 let lastScannedQrValue = null;
 let attendanceLastScanTime = 0;      // throttle — hindari scan terlalu cepat
 let attendanceErrorCooldown = 0;     // timestamp sampai kapan QR yg sama diblokir setelah error
+let attendanceScanStartedAt = 0;     // kapan scanner mulai mencari QR (untuk hint)
+let attendanceScanBusySince = 0;     // watchdog: kapan kunci scan diambil
 
 // ==== State verifikasi OTP absensi ====
 let otpFlowContext = null;        // { eventId, meetingId, email }
@@ -187,6 +189,28 @@ async function requestAttendanceCameraStream() {
   return stream;
 }
 
+function decodeQrRegion(video, sx, sy, sw, sh, targetSize) {
+  if (!attendanceScanCanvas) {
+    attendanceScanCanvas = document.createElement('canvas');
+    attendanceScanCtx = attendanceScanCanvas.getContext('2d', { willReadFrequently: true });
+  }
+  if (!attendanceScanCtx) return null;
+
+  const scale = targetSize / Math.max(sw, sh);
+  const width = Math.max(1, Math.round(sw * scale));
+  const height = Math.max(1, Math.round(sh * scale));
+
+  if (attendanceScanCanvas.width !== width || attendanceScanCanvas.height !== height) {
+    attendanceScanCanvas.width = width;
+    attendanceScanCanvas.height = height;
+  }
+
+  attendanceScanCtx.drawImage(video, sx, sy, sw, sh, 0, 0, width, height);
+  const imageData = attendanceScanCtx.getImageData(0, 0, width, height);
+  const decoded = jsQR(imageData.data, width, height, { inversionAttempts: 'attemptBoth' });
+  return decoded?.data || null;
+}
+
 async function detectAttendanceQrValue(video) {
   if (!video || video.readyState < 2 || video.videoWidth <= 0 || video.videoHeight <= 0) {
     return null;
@@ -205,26 +229,18 @@ async function detectAttendanceQrValue(video) {
 
   if (typeof jsQR !== 'function') return null;
 
-  const maxDimension = 720;
-  const scale = Math.min(1, maxDimension / Math.max(video.videoWidth, video.videoHeight));
-  const width = Math.max(1, Math.round(video.videoWidth * scale));
-  const height = Math.max(1, Math.round(video.videoHeight * scale));
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
 
-  if (!attendanceScanCanvas) {
-    attendanceScanCanvas = document.createElement('canvas');
-    attendanceScanCtx = attendanceScanCanvas.getContext('2d', { willReadFrequently: true });
-  }
-  if (!attendanceScanCtx) return null;
+  // Pass 1: crop area panduan (0.7 × sisi terpendek), upscale ke 640 px.
+  const side = Math.round(Math.min(vw, vh) * 0.7);
+  const sx = Math.round((vw - side) / 2);
+  const sy = Math.round((vh - side) / 2);
+  const cropped = decodeQrRegion(video, sx, sy, side, side, 640);
+  if (cropped) return cropped;
 
-  if (attendanceScanCanvas.width !== width || attendanceScanCanvas.height !== height) {
-    attendanceScanCanvas.width = width;
-    attendanceScanCanvas.height = height;
-  }
-
-  attendanceScanCtx.drawImage(video, 0, 0, width, height);
-  const imageData = attendanceScanCtx.getImageData(0, 0, width, height);
-  const decoded = jsQR(imageData.data, width, height, { inversionAttempts: 'attemptBoth' });
-  return decoded?.data || null;
+  // Pass 2: seluruh frame, maksimal 720 px.
+  return decodeQrRegion(video, 0, 0, vw, vh, 720);
 }
 
 async function openAttendanceQrScanner() {
@@ -237,7 +253,7 @@ async function openAttendanceQrScanner() {
   if (!status || !video || !frame) return;
 
   if (!navigator.mediaDevices?.getUserMedia) {
-    status.textContent = 'Browser tidak mendukung akses kamera. Buka aplikasi melalui HTTPS atau localhost.';
+    status.textContent = `Kamera tidak tersedia di ${location.origin}. Buka lewat https:// atau localhost.`;
     return;
   }
   if (!hasSupportedQrDecoder()) {
@@ -280,6 +296,7 @@ async function openAttendanceQrScanner() {
 
     status.textContent = 'Kamera aktif. Arahkan ke QR absensi.';
     attendanceLastScanTime = 0;
+    attendanceScanStartedAt = performance.now();
     scanAttendanceQrFrame();
   } catch (error) {
     if (generation === attendanceScannerGeneration) {
@@ -295,15 +312,19 @@ async function openAttendanceQrScanner() {
 }
 
 async function scanAttendanceQrFrame() {
-  if (!attendanceCameraStream || attendanceScanBusy) {
-    if (attendanceCameraStream) {
+  if (!attendanceCameraStream) return;
+
+  const now = performance.now();
+  if (attendanceScanBusy) {
+    if (now - attendanceScanBusySince > 25000) {
+      attendanceScanBusy = false; // paksa lepas kunci
+    } else {
       attendanceScanFrame = requestAnimationFrame(scanAttendanceQrFrame);
+      return;
     }
-    return;
   }
 
   // Throttle: scan maksimal 1× per 150ms — beri napas ke autofokus
-  const now = performance.now();
   if (now - attendanceLastScanTime < 150) {
     attendanceScanFrame = requestAnimationFrame(scanAttendanceQrFrame);
     return;
@@ -315,6 +336,7 @@ async function scanAttendanceQrFrame() {
   }
   attendanceLastScanTime = now;
   attendanceScanBusy = true;
+  attendanceScanBusySince = now;
 
   try {
     const video = document.getElementById('qr-scanner-video');
@@ -322,6 +344,11 @@ async function scanAttendanceQrFrame() {
     if (rawValue && rawValue !== lastScannedQrValue) {
       lastScannedQrValue = rawValue;
       await submitAttendanceQr(rawValue);
+    } else if (!rawValue && performance.now() - attendanceScanStartedAt > 10000) {
+      const status = document.getElementById('qr-scanner-status');
+      if (status) {
+        status.textContent = 'QR belum terdeteksi. Dekatkan kamera (±15 cm), pastikan layar terang, dan tahan stabil.';
+      }
     }
   } catch (error) {
     const status = document.getElementById('qr-scanner-status');
@@ -334,43 +361,76 @@ async function scanAttendanceQrFrame() {
   }
 }
 
-async function submitAttendanceQr(rawValue) {
-  const status = document.getElementById('qr-scanner-status');
-  let payload;
+async function fetchWithTimeout(url, options, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      throw new Error('Server tidak merespons. Periksa koneksi lalu coba lagi.');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Membaca klaim payload JWT tanpa verifikasi tanda tangan.
+ * Verifikasi otentik tetap di server; di sini hanya untuk routing + cek exp cepat.
+ */
+function readQrTokenClaims(token) {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
 
   try {
-    payload = JSON.parse(rawValue);
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+    const claims = JSON.parse(atob(padded));
+    return claims && typeof claims === 'object' ? claims : null;
   } catch {
+    return null;
+  }
+}
+
+async function submitAttendanceQr(rawValue) {
+  const status = document.getElementById('qr-scanner-status');
+  const token = String(rawValue || '').trim();
+  const claims = readQrTokenClaims(token);
+
+  if (!claims) {
     if (status) status.textContent = 'QR tidak dikenali. Arahkan kamera ke QR absensi GIAT.';
     return;
   }
 
-  const eventId = Number(payload.event_id);
-  const meetingId = Number(payload.meeting_id);
-  if (
-    payload.type !== 'giat-attendance'
-    || !Number.isInteger(eventId)
-    || eventId <= 0
-    || !Number.isInteger(meetingId)
-    || meetingId <= 0
-    || typeof payload.code !== 'string'
-    || !/^[a-f0-9]{32}$/i.test(payload.code)
-  ) {
+  const eventId = Number(claims.ev);
+  const meetingId = Number(claims.mt);
+  if (!Number.isInteger(eventId) || eventId <= 0 || !Number.isInteger(meetingId) || meetingId <= 0) {
     if (status) status.textContent = 'QR tidak dikenali. Arahkan kamera ke QR absensi GIAT.';
+    return;
+  }
+
+  if (typeof claims.exp === 'number' && Date.now() / 1000 >= claims.exp) {
+    lastScannedQrValue = null;
+    if (status) status.textContent = 'QR sudah kedaluwarsa. Minta PIC menampilkan QR terbaru.';
+    showToast('QR sudah kedaluwarsa. Minta PIC menampilkan QR terbaru.', 'error');
     return;
   }
 
   if (status) status.textContent = 'Memverifikasi QR...';
+  attendanceScanStartedAt = performance.now();
 
   try {
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       `/member/event/${eventId}/meeting/${meetingId}/qr`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ code: payload.code }),
-      }
+        body: JSON.stringify({ code: token }),
+      },
+      20000
     );
     const result = await response.json().catch(() => null);
 
@@ -438,6 +498,8 @@ function stopAttendanceQrScanner() {
   attendanceScanBusy = false;
   attendanceLastScanTime = 0;
   attendanceErrorCooldown = 0;
+  attendanceScanStartedAt = 0;
+  attendanceScanBusySince = 0;
   // Reset OTP state agar tidak ada sisa dari sesi sebelumnya
   clearOtpState();
 }
@@ -577,14 +639,15 @@ async function submitOtpCode() {
   const { eventId, meetingId } = otpFlowContext;
 
   try {
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       `/member/event/${eventId}/meeting/${meetingId}/qr`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
         body: JSON.stringify({ otp }),
-      }
+      },
+      20000
     );
     const result = await response.json().catch(() => null);
 

@@ -68,9 +68,10 @@ function jwt_encode(array $payload, ?string $secret = null, int $ttl = 3600): st
  *
  * @param string $token JWT token.
  * @param string|null $secret Secret key opsional.
+ * @param int $leeway Toleransi detik setelah exp (mis. jeda jaringan saat QR dipindai).
  * @return array|null Array payload jika valid, null jika tanda tangan salah atau expired.
  */
-function jwt_decode(string $token, ?string $secret = null): ?array
+function jwt_decode(string $token, ?string $secret = null, int $leeway = 0): ?array
 {
     $secret = $secret ?? jwt_secret();
     $parts = explode('.', $token);
@@ -104,7 +105,7 @@ function jwt_decode(string $token, ?string $secret = null): ?array
         return null;
     }
 
-    if (isset($payload['exp']) && is_numeric($payload['exp']) && time() >= $payload['exp']) {
+    if (isset($payload['exp']) && is_numeric($payload['exp']) && time() >= $payload['exp'] + $leeway) {
         return null; // Token kedaluwarsa
     }
 

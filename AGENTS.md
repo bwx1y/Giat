@@ -19,6 +19,7 @@
     5. `config/validation.php`
     6. `config/database.php`
     7. `config/query-builder.php`
+    8. `config/jwt.php`
 - **Routing & Clean URLs (`router.php`)**:
   - Custom file-based router executing targets within `public/`.
   - Static assets (CSS, JS, images, fonts) disajikan langsung.
@@ -59,6 +60,12 @@
 - **CSRF & Validation (`config/csrf.php`, `config/validation.php`)**:
   - `csrf_token()`, `csrf_field()`, `verify_csrf()` for CSRF protection.
   - `validate(array $rules, ?string $fallbackUrl)` for input validation, flash errors (`error()`, `has_error()`, `old()`).
+- **QR Absensi (`public/member/event/[id]/meeting/[meeting_id]/qr.php`, `config/jwt.php`)**:
+  - Isi QR adalah JWT HS256 (klaim `ev`, `mt`, `iat`, `exp`) — bukan JSON terbuka.
+  - Masa berlaku dari `QR_TOKEN_TTL` (default `300` detik); `QR_TOKEN_TTL` di `.env`, secret di `JWT_SECRET`.
+  - `GET` mengembalikan token aktif; bila kosong/terpakai/kedaluwarsa, token baru dibuat (`data/qr_<meeting_id>.txt`).
+  - `POST` memverifikasi tanda tangan + `exp` (toleransi 30 detik) sebelum mencocokkan token dengan file aktif.
+  - Token hanya dikonsumsi setelah OTP terverifikasi (dicatat di `data/used_codes.txt`).
 - **Database Migrations (`migration`, `migrations/`)**:
   - CLI runner: `php migration <command>` or `./migration <command>`.
   - Migration files live in `migrations/` named `migration_YYYYMMDD_His_<name>.php`.

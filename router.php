@@ -153,7 +153,8 @@ if ($cleanPath === '/admin' || str_starts_with($cleanPath, '/admin/')) {
     require_role('Admin');
 }
 
-if ($cleanPath === '/member' || str_starts_with($cleanPath, '/member/')) {
+$isQrEndpoint = (bool) preg_match('#^/member/event/\d+/meeting/\d+/qr$#', $cleanPath);
+if (!$isQrEndpoint && ($cleanPath === '/member' || str_starts_with($cleanPath, '/member/'))) {
     require_role('Member');
 }
 
