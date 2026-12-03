@@ -100,6 +100,12 @@ document.addEventListener('DOMContentLoaded', function() {
       'success'
     );
   }
+  if (typeof window.subeventUpdatedTitle === 'string' && window.subeventUpdatedTitle) {
+    showToast(
+      `Sub Event "${window.subeventUpdatedTitle}" berhasil diperbarui.`,
+      'success'
+    );
+  }
 });
 
 function openAddEventMemberModal(eventId) {
@@ -205,7 +211,7 @@ function renderEventDetail(eventId) {
                       ? (formatDateId(d.start_date.split(' ')[0]) + ' s/d ' + formatDateId(d.end_date.split(' ')[0]))
                       : 'Belum diatur',
       totalPeserta: parseInt(d.member_count) || 0,
-      status:       d.status || 'Not started',
+      status:       computeScheduleStatus(d.start_date, d.end_date, d.status, true),
       location:     d.location || '-',
       subCount:     parseInt(d.sub_event_count) || 0,
     };
@@ -220,7 +226,7 @@ function renderEventDetail(eventId) {
       desc:         mock.desc,
       dateRange:    mock.dateRange,
       totalPeserta: mock.totalPeserta,
-      status:       mock.status,
+      status:       computeScheduleStatus(mock.startDate, mock.endDate, mock.status, true),
       location:     mock.loc || '-',
       subCount:     mock.subEvents ? mock.subEvents.length : 0,
     };
@@ -231,7 +237,11 @@ function renderEventDetail(eventId) {
   document.getElementById('detail-hero-title').textContent = ev.name;
   document.getElementById('detail-hero-desc').textContent = ev.desc;
   document.getElementById('detail-hero-date').textContent = ev.dateRange;
-  document.getElementById('detail-hero-status').textContent = ev.status;
+  const heroStatusEl = document.getElementById('detail-hero-status');
+  if (heroStatusEl) {
+    heroStatusEl.textContent = ev.status;
+    heroStatusEl.className = `badge ${getScheduleBadgeClass(ev.status, 'badge-blue', 'badge-gray')}`;
+  }
   document.getElementById('detail-hero-total-peserta').textContent = ev.totalPeserta;
   document.getElementById('detail-hero-sub-count').textContent = subEventRows !== null ? subEventRows.length : ev.subCount;
 
@@ -256,11 +266,8 @@ function renderEventDetail(eventId) {
       const hadir = parseInt(sub.hadir) || 0;
       const pct   = parseInt(sub.persentase_kehadiran) || (total > 0 ? Math.round((hadir / total) * 100) : 0);
 
-      const rawStatus = (sub.status || '').toLowerCase();
-      const badgeCls  = rawStatus === 'done'        ? 'badge-gray'
-                      : rawStatus === 'in progress' ? 'badge-blue'
-                      : 'badge-amber';
-      const statusLabel = sub.status || 'Not started';
+      const statusLabel = computeScheduleStatus(sub.start_date, sub.end_date, sub.status, false);
+      const badgeCls    = getScheduleBadgeClass(statusLabel, 'badge-blue', 'badge-gray');
 
       const dateStr  = sub.start_date ? formatDateId(sub.start_date.split(' ')[0]) : '-';
       const timeStr  = (sub.start_date && sub.end_date)
@@ -417,18 +424,117 @@ function saveNewSubEvent(event) {
   return true;
 }
 
-function editSubEventPrompt(evId, subId) {
-  const ev = eventsData.find(e => e.id === evId);
-  const sub = ev ? ev.subEvents.find(s => s.id === subId) : null;
-  if (!sub) return;
+function toDateTimeLocalValue(value) {
+  if (!value || typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  const match = trimmed.match(/^(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2})/);
+  if (match) return `${match[1]}T${match[2]}`;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return `${trimmed}T09:00`;
+  return '';
+}
 
-  const newName = prompt('Edit Nama Sub Event:', sub.name);
-  if (newName && newName.trim()) {
-    sub.name = newName.trim();
-    if (currentPage === 'event-detail') renderEventDetail(evId);
-    if (currentPage === 'admin-dashboard') renderAdminDashboard();
-    showToast('Sub Event berhasil diperbarui', 'success');
+function editSubEventPrompt(evId, subId) {
+  if (currentRole !== 'admin' && currentRole !== 'superadmin') {
+    showToast('Anda tidak memiliki izin untuk mengedit Sub Event.', 'error');
+    return;
   }
+
+  const dbSub = Array.isArray(window.dbEventMeetings)
+    ? window.dbEventMeetings.find(s => Number(s.id) === Number(subId))
+    : null;
+  const mockEv = typeof eventsData !== 'undefined'
+    ? eventsData.find(e => Number(e.id) === Number(evId))
+    : null;
+  const mockSub = mockEv?.subEvents?.find(s => Number(s.id) === Number(subId));
+  const sub = dbSub || mockSub;
+
+  if (!sub) {
+    showToast('Data Sub Event tidak ditemukan.', 'error');
+    return;
+  }
+
+  const form = document.getElementById('form-edit-subevent');
+  if (form) {
+    form.action = `/event/${encodeURIComponent(evId)}`;
+  }
+
+  const parentInput = document.getElementById('edit-sub-parent-select');
+  if (parentInput) parentInput.value = evId;
+  const idInput = document.getElementById('edit-sub-id');
+  if (idInput) idInput.value = sub.id;
+
+  const defaultStart = new Date();
+  defaultStart.setMinutes(0, 0, 0);
+  const defaultEnd = new Date(defaultStart.getTime() + 60 * 60 * 1000);
+
+  document.getElementById('edit-sub-name').value = sub.title || sub.name || '';
+  document.getElementById('edit-sub-start').value =
+    toDateTimeLocalValue(sub.start_date) || formatDateTimeLocal(defaultStart);
+  document.getElementById('edit-sub-end').value =
+    toDateTimeLocalValue(sub.end_date) || formatDateTimeLocal(defaultEnd);
+  document.getElementById('edit-sub-loc').value = sub.location || sub.loc || '';
+
+  openModal('modal-edit-subevent');
+}
+
+function saveEditedSubEvent(event) {
+  if (currentRole !== 'admin' && currentRole !== 'superadmin') {
+    showToast('Anda tidak memiliki izin untuk mengedit Sub Event.', 'error');
+    event.preventDefault();
+    return false;
+  }
+
+  const parentId = Number(document.getElementById('edit-sub-parent-select')?.value);
+  const subId = Number(document.getElementById('edit-sub-id')?.value);
+  const title = document.getElementById('edit-sub-name')?.value.trim() || '';
+  const startVal = document.getElementById('edit-sub-start')?.value || '';
+  const endVal = document.getElementById('edit-sub-end')?.value || '';
+  const locVal = document.getElementById('edit-sub-loc')?.value.trim() || '';
+
+  if (!title) {
+    showToast('Nama Sub Event wajib diisi.', 'error');
+    event.preventDefault();
+    return false;
+  }
+
+  const startDate = parseScheduleDateTime(startVal, false, false);
+  const endDate = parseScheduleDateTime(endVal, true, false);
+  if (startDate && endDate && endDate < startDate) {
+    showToast('Waktu selesai tidak boleh lebih awal dari waktu mulai.', 'error');
+    event.preventDefault();
+    return false;
+  }
+
+  // Jika menggunakan data DB, kirim form POST ke /event/{parentId}
+  if (Array.isArray(window.dbEventMeetings)) {
+    const form = document.getElementById('form-edit-subevent');
+    if (!form || !Number.isInteger(parentId) || parentId <= 0 || !Number.isInteger(subId) || subId <= 0) {
+      showToast('Data Sub Event tidak valid.', 'error');
+      event.preventDefault();
+      return false;
+    }
+    form.action = `/event/${encodeURIComponent(parentId)}`;
+    return true;
+  }
+
+  // Fallback mock-data
+  event.preventDefault();
+  const ev = eventsData.find(e => Number(e.id) === parentId);
+  const sub = ev?.subEvents?.find(s => Number(s.id) === subId);
+  if (sub) {
+    sub.name = title;
+    sub.start_date = startVal.replace('T', ' ');
+    sub.end_date = endVal.replace('T', ' ');
+    sub.date = formatDateId(startVal.slice(0, 10));
+    sub.time = `${startVal.slice(11, 16)} - ${endVal.slice(11, 16)}`;
+    sub.loc = locVal || '-';
+    sub.status = computeScheduleStatus(sub.start_date, sub.end_date, sub.status, false);
+  }
+  closeModal('modal-edit-subevent');
+  if (currentPage === 'event-detail') renderEventDetail(parentId);
+  if (currentPage === 'admin-dashboard') renderAdminDashboard();
+  showToast('Sub Event berhasil diperbarui.', 'success');
+  return false;
 }
 
 function deleteSubEvent(evId, subId) {
@@ -524,7 +630,7 @@ function renderSubEventDetail(evId, subId) {
       ? (m.start_date.split(' ')[1]?.slice(0, 5) || '-') + ' – ' + (m.end_date.split(' ')[1]?.slice(0, 5) || '-')
       : '-';
     locStr = m.location || 'Ruang Meeting';
-    statusStr = m.status || 'Not started';
+    statusStr = computeScheduleStatus(m.start_date, m.end_date, m.status, false);
 
     if (stats) {
       total = parseInt(stats.total_peserta) || 0;
@@ -556,7 +662,7 @@ function renderSubEventDetail(evId, subId) {
     timeStr = sub.time;
     locStr = sub.loc;
     picStr = sub.pic;
-    statusStr = sub.status;
+    statusStr = computeScheduleStatus(sub.start_date || sub.date, sub.end_date || sub.date, sub.status, false);
     total = sub.total || 40;
     hadir = sub.hadir || 0;
     absen = Math.max(0, total - hadir);
@@ -584,7 +690,7 @@ function renderSubEventDetail(evId, subId) {
   const statusEl = document.getElementById('sub-info-status');
   if (statusEl) {
     statusEl.textContent = statusStr;
-    statusEl.className = 'badge ' + ((statusStr === 'done' || statusStr === 'Finished') ? 'badge-gray' : (statusStr === 'in progress' || statusStr === 'Active') ? 'badge-green' : 'badge-amber');
+    statusEl.className = `badge ${getScheduleBadgeClass(statusStr, 'badge-green', 'badge-gray')}`;
   }
 
   const elTotal = document.getElementById('sub-stat-total');
@@ -603,21 +709,7 @@ function renderSubEventDetail(evId, subId) {
 const manualAttendanceFlashStorageKey = 'manualAttendanceFlash';
 
 function parseSubEventDateTime(value, isEndOfDayFallback = false) {
-  if (!value || typeof value !== 'string') return null;
-  const match = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2})(?::(\d{2}))?)?/);
-  if (!match) return null;
-
-  const year = Number(match[1]);
-  const month = Number(match[2]) - 1;
-  const day = Number(match[3]);
-  const hasTime = match[4] !== undefined && match[5] !== undefined;
-
-  if (hasTime) {
-    return new Date(year, month, day, Number(match[4]), Number(match[5]), Number(match[6] || 0), 0);
-  }
-  return isEndOfDayFallback
-    ? new Date(year, month, day, 23, 59, 59, 999)
-    : new Date(year, month, day, 0, 0, 0, 0);
+  return parseScheduleDateTime(value, isEndOfDayFallback, false);
 }
 
 function getCurrentSubEventSchedule() {

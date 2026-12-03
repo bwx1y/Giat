@@ -18,9 +18,9 @@
       </div>
       <select name="status" class="filter-select" id="filter-event-status" onchange="this.form.submit()">
         <option value="">Semua Status</option>
-        <option value="Not started" <?= $eventStatus === 'Not started' ? 'selected' : '' ?>>Not started</option>
-        <option value="in progress" <?= $eventStatus === 'in progress' ? 'selected' : '' ?>>in progress</option>
-        <option value="done" <?= $eventStatus === 'done' ? 'selected' : '' ?>>done</option>
+        <option value="Not started" <?= strcasecmp($eventStatus, 'Not started') === 0 ? 'selected' : '' ?>>Not started</option>
+        <option value="in progress" <?= strcasecmp($eventStatus, 'in progress') === 0 ? 'selected' : '' ?>>in progress</option>
+        <option value="Done" <?= strcasecmp($eventStatus, 'Done') === 0 ? 'selected' : '' ?>>Done</option>
       </select>
       <button type="submit" class="btn btn-blue btn-sm">Cari</button>
       <?php if (!empty($eventSearch) || !empty($eventStatus)): ?>

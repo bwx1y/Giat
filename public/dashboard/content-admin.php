@@ -1,6 +1,8 @@
 <?php
 
 
+require_once __DIR__ . '/../components/schedule-status-helper.php';
+
 $dashSearch = $_GET['dash_search'] ?? '';
 $dashStatus = $_GET['dash_status'] ?? '';
 
@@ -10,7 +12,7 @@ $hadStatus = array_key_exists('status', $_GET);
 $previousStatus = $_GET['status'] ?? null;
 
 $_GET['search'] = $dashSearch;
-$_GET['status'] = $dashStatus;
+unset($_GET['status']);
 require __DIR__ . '/../admin/index.php';
 
 if ($hadSearch) {
@@ -24,7 +26,21 @@ if ($hadStatus) {
     unset($_GET['status']);
 }
 
-$dashEvents = $eventsResult;
+$dashEvents = array_values(array_filter(
+    $eventsResult ?? [],
+    static function (array $ev) use ($dashStatus): bool {
+        if ($dashStatus === '') {
+            return true;
+        }
+        $computed = compute_schedule_status(
+            $ev['start_date'] ?? null,
+            $ev['end_date'] ?? null,
+            $ev['status'] ?? 'Not started',
+            true
+        );
+        return strcasecmp($computed, $dashStatus) === 0;
+    }
+));
 $dashTotalEvents = count($dashEvents);
 $dashTotalSubEvents = array_reduce(
     $dashEvents,
@@ -134,9 +150,9 @@ $dashboardData = [
               </div>
               <select name="dash_status" class="filter-select" id="filter-dashboard-status" onchange="this.form.submit()">
                 <option value="">Semua Status</option>
-                <option value="Not started" <?= $dashStatus === 'Not started' ? 'selected' : '' ?>>Not started</option>
-                <option value="in progress" <?= $dashStatus === 'in progress' ? 'selected' : '' ?>>in progress</option>
-                <option value="done" <?= $dashStatus === 'done' ? 'selected' : '' ?>>done</option>
+                <option value="Not started" <?= strcasecmp($dashStatus, 'Not started') === 0 ? 'selected' : '' ?>>Not started</option>
+                <option value="in progress" <?= strcasecmp($dashStatus, 'in progress') === 0 ? 'selected' : '' ?>>in progress</option>
+                <option value="Done" <?= strcasecmp($dashStatus, 'Done') === 0 ? 'selected' : '' ?>>Done</option>
               </select>
               <button type="submit" class="btn btn-blue btn-sm">Cari</button>
               <?php if (!empty($dashSearch) || !empty($dashStatus)): ?>

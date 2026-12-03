@@ -18,7 +18,7 @@ function renderEvents() {
         : (ev.dateRange || 'Belum diatur'),
       totalPeserta: ev.member_count !== undefined ? parseInt(ev.member_count) : (ev.totalPeserta || 0),
       subEvents: ev.sub_event_count !== undefined ? { length: parseInt(ev.sub_event_count) } : (ev.subEvents || []),
-      status: ev.status || 'Not started',
+      status: computeScheduleStatus(ev.start_date, ev.end_date, ev.status, true),
     }));
   } else if (Array.isArray(window.dbEvents) && window.dbEvents.length === 0
     && (window.location.search.includes('search=') || window.location.search.includes('status='))) {
@@ -31,10 +31,7 @@ function renderEvents() {
   }
 
   list.forEach(ev => {
-    const statusCls = ev.status === 'Active' || ev.status === 'In progress' ? 'badge-blue'
-      : ev.status === 'Upcoming' || ev.status === 'Not started' ? 'badge-amber'
-      : ev.status === 'Cancelled' ? 'badge-red'
-      : 'badge-green';
+    const statusCls = getScheduleBadgeClass(ev.status, 'badge-blue', 'badge-gray');
 
     const card = document.createElement('div');
     card.className = 'event-primary-card';
@@ -77,7 +74,7 @@ function filterEvents() {
 
   eventsData.forEach((ev, idx) => {
     const matchQ = ev.name.toLowerCase().includes(q) || ev.desc.toLowerCase().includes(q);
-    const matchSt = !st || ev.status === st;
+    const matchSt = !st || String(ev.status).toLowerCase() === st.toLowerCase();
     if (cards[idx]) {
       cards[idx].style.display = (matchQ && matchSt) ? 'flex' : 'none';
     }
@@ -120,7 +117,8 @@ function editEventPrompt(id) {
     : null;
   if (!ev) { showToast('Data event tidak ditemukan.', 'error'); return; }
 
-  if (ev.status !== 'Not started') {
+  const computedStatus = computeScheduleStatus(ev.start_date, ev.end_date, ev.status, true);
+  if (computedStatus !== 'Not started') {
     showToast('Edit event hanya dapat dilakukan untuk event yang belum dimulai.', 'error');
     return;
   }
