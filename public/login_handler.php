@@ -7,6 +7,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $redirectTo = $_SERVER['HTTP_REFERER'] ?? '/';
 
+try {
 $data = validate([
     'username' => 'required|string',
     'password' => 'required|string',
@@ -70,3 +71,7 @@ $_SESSION['field_errors']['username'][] = 'Username atau password salah.';
 $_SESSION['old_input'] = ['username' => $data['username']];
 header("Location: " . $redirectTo);
 exit;
+} catch (\Throwable $e) {
+    http_response_code(400);
+    exit('Bad Request');
+}

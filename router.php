@@ -16,6 +16,7 @@ if ($origin !== '' && in_array($origin, $allowedOrigins, true)) {
 }
 
 // Security headers
+header_remove('X-Powered-By');
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
