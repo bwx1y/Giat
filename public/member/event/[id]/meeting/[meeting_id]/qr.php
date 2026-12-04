@@ -178,6 +178,10 @@ if (!$meetingStmt->fetchColumn()) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    if (!has_role('Admin') && (user_role_event($eventId)['role'] ?? null) !== 'Admin') {
+        qr_json(['status' => 'error', 'message' => 'Forbidden'], 403);
+    }
+
     header('Cache-Control: no-store');
 
     try {
@@ -213,6 +217,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $userId = (int) ($_SESSION['user_id'] ?? 0);
     if ($userId <= 0) {
         qr_json(['status' => 'error', 'message' => 'Login diperlukan'], 401);
+    }
+
+    $enrollStmt = $applicationDb->prepare(
+        'SELECT 1 FROM user_events WHERE user_id = :user_id AND event_id = :event_id AND deleted_at IS NULL LIMIT 1'
+    );
+    $enrollStmt->execute(['user_id' => $userId, 'event_id' => $eventId]);
+    if (!$enrollStmt->fetchColumn()) {
+        qr_json(['status' => 'error', 'message' => 'Anda tidak terdaftar pada event ini'], 403);
     }
 
     if (!has_role('Member')) {
