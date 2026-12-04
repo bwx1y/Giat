@@ -42,6 +42,53 @@ if (
 
 if (
     $_SERVER['REQUEST_METHOD'] === 'POST'
+    && ($_POST['meeting_action'] ?? '') === 'update'
+) {
+    if (!$canManageEventMembers) {
+        http_response_code(403);
+        exit('Forbidden');
+    }
+
+    $editMeetingId = filter_var(
+        $_POST['meeting_id'] ?? null,
+        FILTER_VALIDATE_INT,
+        ['options' => ['min_range' => 1]]
+    );
+    if (!$editMeetingId) {
+        http_response_code(400);
+        exit('Invalid meeting ID');
+    }
+
+    $_GET['id']         = (string) $memberEventRouteId;
+    $_GET['meeting_id'] = (string) $editMeetingId;
+    $handlerLocation     = '/admin/event/' . $memberEventRouteId . '/meeting/' . $editMeetingId . '/update';
+    $eventDetailLocation = '/event/' . $memberEventRouteId;
+
+    header_register_callback(static function () use ($handlerLocation, $eventDetailLocation, $memberEventRouteId): void {
+        foreach (headers_list() as $header) {
+            if (preg_match('/^Location:\s*' . preg_quote($handlerLocation, '/') . '$/i', $header)) {
+                if (empty($_SESSION['field_errors'])) {
+                    $_SESSION['subevent_updated'] = [
+                        'event_id' => $memberEventRouteId,
+                        'title'    => (string) ($_POST['title'] ?? ''),
+                    ];
+                }
+                header('Location: ' . $eventDetailLocation, true, 303);
+                break;
+            }
+        }
+    });
+
+    if (has_role('Admin')) {
+        require __DIR__ . '/../../admin/event/[id]/meeting/[meeting_id]/update/handler.php';
+    } else {
+        require __DIR__ . '/../../member/event/[id]/meeting/[meeting_id]/update/handler.php';
+    }
+    exit;
+}
+
+if (
+    $_SERVER['REQUEST_METHOD'] === 'POST'
     && ($_POST['member_action'] ?? '') === 'add'
 ) {
     if (!$canManageEventMembers) {
@@ -91,6 +138,17 @@ if (
 ) {
     $memberAddedToastName = $memberAddedFlash['name'];
     unset($_SESSION['event_member_added']);
+}
+
+$subeventUpdatedTitle = null;
+$subeventUpdatedFlash = $_SESSION['subevent_updated'] ?? null;
+if (
+    is_array($subeventUpdatedFlash)
+    && (int) ($subeventUpdatedFlash['event_id'] ?? 0) === $_detailEventId
+    && is_string($subeventUpdatedFlash['title'] ?? null)
+) {
+    $subeventUpdatedTitle = $subeventUpdatedFlash['title'];
+    unset($_SESSION['subevent_updated']);
 }
 
 $_dbEventDetail           = null;

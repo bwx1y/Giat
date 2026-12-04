@@ -1,5 +1,19 @@
 <?php
 
+// "Muat Ulang Data": refresh statistik member lalu redirect (PRG) agar reload tidak submit ulang
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && is_logged_in() && has_role('Member')) {
+    if (verify_csrf()) {
+        global $applicationDb;
+        try {
+            $applicationDb->exec('REFRESH MATERIALIZED VIEW CONCURRENTLY mv_user_dashboard_member');
+        } catch (PDOException $e) {
+            write_log('Gagal refresh mv_user_dashboard_member: ' . $e->getMessage(), 'ERROR');
+        }
+    }
+    header('Location: /dashboard', true, 303);
+    exit;
+}
+
 $isLoggedIn  = is_logged_in();
 $currentUser = $isLoggedIn ? current_user() : null;
 $isEventAdmin = false;

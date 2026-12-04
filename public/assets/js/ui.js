@@ -3,20 +3,44 @@
 // ============================================================
 
 function showToast(msg, type = 'info') {
-  const c = document.getElementById('toast-container');
-  if (!c) return;
-  const icon = { success: 'fa-circle-check', error: 'fa-circle-xmark', info: 'fa-circle-info' }[type] || 'fa-circle-info';
-  const div = document.createElement('div');
-  div.className = `toast toast-${type}`;
-  div.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${msg}</span>`;
-  c.appendChild(div);
-  setTimeout(() => {
-    div.style.transition = 'opacity .3s, transform .3s';
-    div.style.opacity = '0';
-    div.style.transform = 'translateX(20px)';
-    setTimeout(() => div.remove(), 300);
-  }, 2300);
+  const modal = document.getElementById('modal-toast');
+  const titleEl = document.getElementById('modal-toast-title');
+  const messageEl = document.getElementById('modal-toast-message');
+  const iconWrap = document.getElementById('modal-toast-icon');
+  const iconEl = document.getElementById('modal-toast-icon-el');
+  const okBtn = document.getElementById('modal-toast-ok');
+
+  if (!modal || !titleEl || !messageEl) return;
+
+  const variants = {
+    success: { title: 'Berhasil', icon: 'fa-circle-check', cls: 'is-success' },
+    error:   { title: 'Terjadi Kesalahan', icon: 'fa-circle-xmark', cls: 'is-error' },
+    warning: { title: 'Peringatan', icon: 'fa-triangle-exclamation', cls: 'is-warning' },
+    info:    { title: 'Informasi', icon: 'fa-circle-info', cls: 'is-info' },
+  };
+  const cfg = variants[type] || variants.info;
+
+  titleEl.textContent = cfg.title;
+  messageEl.textContent = String(msg ?? '');
+
+  if (iconWrap) {
+    iconWrap.className = `modal-toast-icon ${cfg.cls}`;
+  }
+  if (iconEl) {
+    iconEl.className = `fa-solid ${cfg.icon}`;
+  }
+
+  openModal('modal-toast');
+  if (okBtn) {
+    setTimeout(() => okBtn.focus(), 50);
+  }
 }
+
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && document.getElementById('modal-toast')?.classList.contains('open')) {
+    closeModal('modal-toast');
+  }
+});
 
 function openModal(id) {
   if (id === 'modal-add-event' && currentRole !== 'superadmin') {
@@ -44,6 +68,9 @@ function closeModal(id) {
     // Hanya bersihkan state; classList sudah di-handle closeModal di atas
     clearOtpState();
     lastScannedQrValue = null;
+  }
+  if (id === 'modal-delete-confirm' && typeof clearDeleteConfirmState === 'function') {
+    clearDeleteConfirmState();
   }
 }
 

@@ -69,7 +69,7 @@ function _renderDashboardEventsTable(db) {
         : 'Belum diatur',
       subEvents: { length: parseInt(ev.sub_event_count) || 0 },
       totalPeserta: parseInt(ev.member_count) || 0,
-      status: ev.status || 'Not started',
+      status: computeScheduleStatus(ev.start_date, ev.end_date, ev.status, true),
     }));
   } else if (db && Array.isArray(db.events) && db.events.length === 0) {
     eventList = [];
@@ -81,7 +81,7 @@ function _renderDashboardEventsTable(db) {
   }
 
   eventList.forEach(ev => {
-    const badgeCls = ev.status === 'in progress' ? 'badge-blue' : ev.status === 'Not started' ? 'badge-amber' : 'badge-gray';
+    const badgeCls = getScheduleBadgeClass(ev.status, 'badge-blue', 'badge-gray');
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><strong>${ev.name}</strong></td>

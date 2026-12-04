@@ -2,11 +2,17 @@
 
 global $applicationDb;
 
-$eventId = $_GET['id'] ?? null;
-$meetingId = $_GET['meeting_id'] ?? null;
+$eventId = (int) ($_GET['id'] ?? 0);
+$meetingId = (int) ($_GET['meeting_id'] ?? 0);
 
-if (!$eventId || !$meetingId) {
+if ($eventId <= 0 || $meetingId <= 0) {
     http_response_code(404);
+    exit;
+}
+
+$eventRole = user_role_event($eventId);
+if (!has_role('Admin') && ($eventRole['role'] ?? null) !== 'Admin') {
+    http_response_code(403);
     exit;
 }
 

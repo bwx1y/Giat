@@ -57,29 +57,15 @@ $memberAttendanceRate = (float) ($memberDashboardStats['tingkat_kehadiran']  ?? 
     </div>
   </div>
 
-  <div class="card card-active-session">
-    <div class="card-body card-body-between">
-      <div>
-        <div class="session-tag">
-          <span class="live-dot"></span> Sesi Absensi Aktif Saat Ini
-        </div>
-        <h2 class="session-title" id="active-session-name">Rapat Persiapan 1</h2>
-        <div class="session-meta">
-          <span><i class="fa-solid fa-layer-group text-blue-500"></i> Webinar Nasional 2026</span>
-          <span><i class="fa-regular fa-clock text-blue-500"></i> 19:00 - 21:00</span>
-          <span><i class="fa-solid fa-location-dot text-blue-500"></i> Ruang Meeting A</span>
-        </div>
-      </div>
-      <button class="btn btn-blue btn-scan-qr" onclick="openAttendanceQrScanner()">
-        <i class="fa-solid fa-qrcode"></i> Scan QR Sub Event (+3 Point)
-      </button>
-    </div>
-  </div>
+  <button type="button" class="btn btn-blue btn-scan-qr" id="btn-scan-qr-fab" onclick="openAttendanceQrScanner()" aria-label="Scan QR" title="Scan QR">
+    <i class="fa-solid fa-qrcode"></i>
+  </button>
 
   <div class="section-header">
     <h2 class="section-title">Daftar Event & Progres Sub Event</h2>
     <div class="d-flex align-items-center gap-2">
-      <form method="GET" action="/dashboard">
+      <form method="POST" action="/dashboard">
+        <?= csrf_field() ?>
         <button type="submit" class="btn btn-outline btn-sm">Muat Ulang Data</button>
       </form>
       <a href="#" class="action-link" onclick="navTo('user-history');return false;">Lihat Riwayat Lengkap</a>

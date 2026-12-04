@@ -11,7 +11,9 @@ if (empty($userInitials)) $userInitials = 'US';
 ?>
 <aside id="sidebar" class="d-flex flex-column flex-shrink-0">
   <div class="sidebar-brand">
-    <div class="brand-icon"><i class="fa-solid fa-qrcode"></i></div>
+    <div class="brand-icon">
+      <img src="/assets/image/logo.png" alt="Logo GIAT" />
+    </div>
     <div>
       <div class="brand-name">GIAT</div>
       <div class="brand-sub">Smart Multi-Event</div>

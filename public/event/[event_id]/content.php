@@ -4,6 +4,7 @@
   window.dbEventMeetings = <?= json_encode($_dbEventMeetings) ?>;
   window.dbEventMemberCandidates = <?= json_encode($_dbEventMemberCandidates) ?>;
   window.eventMemberAddedName = <?= json_encode($memberAddedToastName, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+  window.subeventUpdatedTitle = <?= json_encode($subeventUpdatedTitle ?? null, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 </script>
 
 <style>

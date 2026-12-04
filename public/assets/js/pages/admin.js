@@ -33,7 +33,7 @@ function renderAdminDashboard() {
           loc: s.loc || s.location || '-',
           hadir: s.hadir !== undefined ? s.hadir : (s.present_count || 0),
           total: s.total !== undefined ? s.total : (s.total_peserta || ev.member_count || 0),
-          status: s.status || 'Not started',
+          status: computeScheduleStatus(s.start_date, s.end_date, s.status, false),
           pic: s.pic || ''
         };
       });
@@ -42,7 +42,7 @@ function renderAdminDashboard() {
         id: ev.id,
         name: ev.title || ev.name,
         desc: ev.description || ev.desc || '',
-        status: ev.status || 'Active',
+        status: computeScheduleStatus(ev.start_date, ev.end_date, ev.status, true),
         totalPeserta: ev.member_count !== undefined ? parseInt(ev.member_count) : (match ? match.totalPeserta : 40),
         subEvents: formattedSubs
       };
@@ -65,8 +65,7 @@ function renderAdminDashboard() {
       `;
     } else {
       assignedSubs.forEach(s => {
-        const rawStatus = (s.status || '').toLowerCase();
-        const statusCls = (rawStatus === 'done' || rawStatus === 'finished') ? 'badge-gray' : (rawStatus === 'in progress' || rawStatus === 'active') ? 'badge-green' : 'badge-amber';
+        const statusCls = getScheduleBadgeClass(s.status, 'badge-green', 'badge-gray');
         subItemsHtml += `
           <div class="managed-tree-item">
             <div>
@@ -97,7 +96,7 @@ function renderAdminDashboard() {
           <div class="managed-parent-title">
             <i class="fa-solid fa-layer-group" style="color:var(--blue-600)"></i>
             <span>${ev.name}</span>
-            <span class="badge badge-blue" style="font-size:11px;">${ev.status}</span>
+            <span class="badge ${getScheduleBadgeClass(ev.status, 'badge-blue', 'badge-gray')}" style="font-size:11px;">${ev.status}</span>
           </div>
           <div style="font-size:12.5px;color:var(--slate-400);margin-top:2px;">
             ${assignedSubs.length} Sub Event

@@ -55,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ");
         $insertStmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
         $insertStmt->bindValue(':meeting_id', $meetingId, PDO::PARAM_INT);
-        $insertStmt->bindValue(':method', 'Manual', PDO::PARAM_STR);
+        $insertStmt->bindValue(':method', 'Manually', PDO::PARAM_STR);
         $insertStmt->execute();
     }
 

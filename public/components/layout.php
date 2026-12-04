@@ -63,6 +63,7 @@ require_once __DIR__ . '/toast.php';
   window.isEventAdmin            = <?= json_encode($isEventAdmin) ?>;
   window.canManageEventMembers   = <?= json_encode((bool) $canManageEventMembers) ?>;
   window.routeParams             = <?= json_encode($route_params ?? []) ?>;
+  window.csrfToken               = <?= json_encode(csrf_token()) ?>;
 </script>
 <?php
 endif;

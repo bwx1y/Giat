@@ -18,9 +18,9 @@
       </div>
       <select name="status" class="filter-select" id="filter-event-status" onchange="this.form.submit()">
         <option value="">Semua Status</option>
-        <option value="Not started" <?= $eventStatus === 'Not started' ? 'selected' : '' ?>>Not started</option>
-        <option value="in progress" <?= $eventStatus === 'in progress' ? 'selected' : '' ?>>in progress</option>
-        <option value="done" <?= $eventStatus === 'done' ? 'selected' : '' ?>>done</option>
+        <option value="Not started" <?= strcasecmp($eventStatus, 'Not started') === 0 ? 'selected' : '' ?>>Not started</option>
+        <option value="in progress" <?= strcasecmp($eventStatus, 'in progress') === 0 ? 'selected' : '' ?>>in progress</option>
+        <option value="Done" <?= strcasecmp($eventStatus, 'Done') === 0 ? 'selected' : '' ?>>Done</option>
       </select>
       <button type="submit" class="btn btn-blue btn-sm">Cari</button>
       <?php if (!empty($eventSearch) || !empty($eventStatus)): ?>
@@ -80,21 +80,17 @@
   </div>
   <iframe name="event-edit-result-frame" id="event-edit-result-frame" title="Hasil edit event" hidden></iframe>
 
-  <div class="modal-overlay" id="modal-delete-event">
-    <div class="modal">
-      <div class="modal-header">
-        <h3>Hapus Event Utama</h3>
-        <button type="button" class="modal-close" onclick="closeModal('modal-delete-event')">&times;</button>
-      </div>
-      <div class="modal-body">
-        <p>Yakin ingin menghapus event <strong id="delete-event-title"></strong>? Sub event terkait juga dapat terhapus.</p>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-outline" onclick="closeModal('modal-delete-event')">Batal</button>
-        <button type="button" class="btn btn-blue" id="confirm-delete-event" onclick="confirmDeleteEvent()">Ya, Hapus</button>
-      </div>
-    </div>
-  </div>
+<?php
+require_once __DIR__ . '/../components/modals/delete-modal-helper.php';
+
+render_delete_confirm_modal(
+    modalId: 'modal-delete-event',
+    title: 'Hapus Event Utama',
+    bodyHtml: '<p>Yakin ingin menghapus event <strong id="delete-event-title"></strong>? Sub event terkait juga dapat terhapus.</p>',
+    confirmButtonId: 'confirm-delete-event',
+    onConfirmJs: 'confirmDeleteEvent()'
+);
+?>
 </div>
 <script>
   window.dbEvents = <?= json_encode($eventsDataList) ?>;
