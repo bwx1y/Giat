@@ -1,5 +1,7 @@
 <?php
 
+require_login();
+
 $memberEventRouteId = filter_var(
     $route_params['event_id'] ?? $_GET['event_id'] ?? null,
     FILTER_VALIDATE_INT,
@@ -13,6 +15,11 @@ if (!$memberEventRouteId) {
 
 $memberEventRole       = user_role_event((int) $memberEventRouteId);
 $canManageEventMembers = has_role('Admin') || ($memberEventRole['role'] ?? null) === 'Admin';
+
+if (!has_role('Admin') && empty($memberEventRole)) {
+    http_response_code(403);
+    exit('Forbidden');
+}
 
 if (
     $_SERVER['REQUEST_METHOD'] === 'POST'
@@ -128,8 +135,16 @@ $_GET['id'] = (string) $_detailEventId;
 require __DIR__ . '/../../admin/event/[id]/update/index.php';
 $_dbEventDetail = $event ?? null;
 
-require __DIR__ . '/../../admin/event/[id]/member/create/index.php';
-$_dbEventMemberCandidates = $userList ?? [];
+if (empty($_dbEventDetail)) {
+    http_response_code(404);
+    exit('Event not found');
+}
+
+$_dbEventMemberCandidates = [];
+if ($canManageEventMembers) {
+    require __DIR__ . '/../../admin/event/[id]/member/create/index.php';
+    $_dbEventMemberCandidates = $userList ?? [];
+}
 
 global $applicationDb;
 $_mtStmt = $applicationDb->prepare(
