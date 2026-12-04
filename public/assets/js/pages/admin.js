@@ -96,8 +96,8 @@ function renderAdminDashboard() {
         <div>
           <div class="managed-parent-title">
             <i class="fa-solid fa-layer-group" style="color:var(--blue-600)"></i>
-            <span>${ev.name}</span>
-            <span class="badge badge-blue" style="font-size:11px;">${ev.status}</span>
+            <span>${escapeHtml(ev.name)}</span>
+            <span class="badge badge-blue" style="font-size:11px;">${escapeHtml(ev.status)}</span>
           </div>
           <div style="font-size:12.5px;color:var(--slate-400);margin-top:2px;">
             ${assignedSubs.length} Sub Event

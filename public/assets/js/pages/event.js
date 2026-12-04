@@ -41,17 +41,17 @@ function renderEvents() {
     card.innerHTML = `
       <div class="event-primary-header">
         <div class="event-type-badge"><i class="fa-solid fa-layer-group"></i> Event Utama</div>
-        <div class="event-primary-title">${ev.name}</div>
+        <div class="event-primary-title">${escapeHtml(ev.name)}</div>
       </div>
       <div class="event-primary-body">
-        <div class="event-primary-desc">${ev.desc}</div>
+        <div class="event-primary-desc">${escapeHtml(ev.desc)}</div>
         <div class="event-meta-list">
-          <div class="event-meta-item"><i class="fa-regular fa-calendar"></i> ${ev.dateRange}</div>
-          <div class="event-meta-item"><i class="fa-solid fa-users"></i> ${ev.totalPeserta} Total Peserta</div>
+          <div class="event-meta-item"><i class="fa-regular fa-calendar"></i> ${escapeHtml(ev.dateRange)}</div>
+          <div class="event-meta-item"><i class="fa-solid fa-users"></i> ${escapeHtml(ev.totalPeserta)} Total Peserta</div>
         </div>
         <div>
           <span class="subevent-pill-count"><i class="fa-solid fa-sitemap"></i> ${ev.subEvents.length || 0} Sub Event</span>
-          <span class="badge ${statusCls} ms-1">${ev.status}</span>
+          <span class="badge ${statusCls} ms-1">${escapeHtml(ev.status)}</span>
         </div>
       </div>
       <div class="event-primary-footer">
