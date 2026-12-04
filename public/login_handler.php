@@ -57,11 +57,12 @@ if ($entity && password_verify($data['password'], $entity['password'])) {
         exit;
     }
 
+    // Login berhasil: buang penghitung percobaan dan sisa flash error lama.
     @unlink($rlFile);
+    unset($_SESSION['field_errors'], $_SESSION['old_input']);
     set_user_session($entity);
-    header("location: /");
-    // echo '<pre>'; var_dump($_SESSION); echo '</pre>';
-    // exit;
+    header("Location: /");
+    exit;
 }
 
 $rlData['attempts'][] = $now;

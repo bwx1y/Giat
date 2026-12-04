@@ -47,10 +47,10 @@ function _leaderboardRow(idx, name, meta, point) {
   row.innerHTML = `
     <div style="width:24px;height:24px;border-radius:50%;background:${bg};color:${color};font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;">${idx + 1}</div>
     <div style="flex:1;">
-      <div style="font-weight:600;font-size:13.5px;color:var(--navy);">${name}</div>
-      <div style="font-size:11px;color:var(--slate-400);">${meta}</div>
+      <div style="font-weight:600;font-size:13.5px;color:var(--navy);">${escapeHtml(name)}</div>
+      <div style="font-size:11px;color:var(--slate-400);">${escapeHtml(meta)}</div>
     </div>
-    <div style="font-size:14px;font-weight:800;color:var(--blue-600);">${point} pt</div>
+    <div style="font-size:14px;font-weight:800;color:var(--blue-600);">${escapeHtml(point)} pt</div>
   `;
   return row;
 }
@@ -84,11 +84,11 @@ function _renderDashboardEventsTable(db) {
     const badgeCls = ev.status === 'in progress' ? 'badge-blue' : ev.status === 'Not started' ? 'badge-amber' : 'badge-gray';
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td><strong>${ev.name}</strong></td>
-      <td>${ev.dateRange}</td>
-      <td><span class="subevent-tree-badge"><i class="fa-solid fa-sitemap"></i> ${ev.subEvents.length || 0} Sub Event</span></td>
-      <td>${ev.totalPeserta} Peserta</td>
-      <td><span class="badge ${badgeCls}">${ev.status}</span></td>
+      <td><strong>${escapeHtml(ev.name)}</strong></td>
+      <td>${escapeHtml(ev.dateRange)}</td>
+      <td><span class="subevent-tree-badge"><i class="fa-solid fa-sitemap"></i> ${escapeHtml(ev.subEvents.length || 0)} Sub Event</span></td>
+      <td>${escapeHtml(ev.totalPeserta)} Peserta</td>
+      <td><span class="badge ${badgeCls}">${escapeHtml(ev.status)}</span></td>
       <td><button class="action-link" onclick="openEventDetail(${ev.id})">Lihat Detail</button></td>
     `;
     tbody.appendChild(tr);

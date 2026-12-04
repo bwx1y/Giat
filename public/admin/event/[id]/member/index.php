@@ -37,4 +37,3 @@ $stmt = queryBuilder(
 );
 
 $result = $stmt->fetchAll();
-var_dump($result);

@@ -222,20 +222,20 @@ function renderEventDetail(eventId) {
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td>
-          <strong style="color:var(--navy);">${sub.title}</strong>
+          <strong style="color:var(--navy);">${escapeHtml(sub.title)}</strong>
         </td>
-        <td>${dateStr}</td>
-        <td>${timeStr}</td>
-        <td>${locStr}</td>
+        <td>${escapeHtml(dateStr)}</td>
+        <td>${escapeHtml(timeStr)}</td>
+        <td>${escapeHtml(locStr)}</td>
         <td>—</td>
-        <td>${total}</td>
+        <td>${escapeHtml(total)}</td>
         <td>
           <div style="display:flex;align-items:center;gap:6px;">
             <div class="attendance-progress-bar"><div class="attendance-progress-fill" style="width:${pct}%"></div></div>
-            <span>${hadir} / ${total} (${pct}%)</span>
+            <span>${escapeHtml(hadir)} / ${escapeHtml(total)} (${escapeHtml(pct)}%)</span>
           </div>
         </td>
-        <td><span class="badge ${badgeCls}">${statusLabel}</span></td>
+        <td><span class="badge ${badgeCls}">${escapeHtml(statusLabel)}</span></td>
         <td>
           <div class="actions-cell">
             <button class="btn btn-outline btn-sm" onclick="openSubEventDetail(${ev.id}, ${sub.id})">
@@ -268,21 +268,21 @@ function renderEventDetail(eventId) {
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td>
-        <strong style="color:var(--navy);">${sub.name}</strong>
-        <div style="font-size:11px;color:var(--slate-400);">${sub.desc || ''}</div>
+        <strong style="color:var(--navy);">${escapeHtml(sub.name)}</strong>
+        <div style="font-size:11px;color:var(--slate-400);">${escapeHtml(sub.desc || '')}</div>
       </td>
-      <td>${sub.date}</td>
-      <td>${sub.time}</td>
-      <td>${sub.loc}</td>
-      <td><span class="badge badge-blue"><i class="fa-solid fa-user-tie"></i> ${sub.pic}</span></td>
-      <td>${sub.total}</td>
+      <td>${escapeHtml(sub.date)}</td>
+      <td>${escapeHtml(sub.time)}</td>
+      <td>${escapeHtml(sub.loc)}</td>
+      <td><span class="badge badge-blue"><i class="fa-solid fa-user-tie"></i> ${escapeHtml(sub.pic)}</span></td>
+      <td>${escapeHtml(sub.total)}</td>
       <td>
         <div style="display:flex;align-items:center;gap:6px;">
           <div class="attendance-progress-bar"><div class="attendance-progress-fill" style="width:${pct}%"></div></div>
-          <span>${sub.hadir} / ${sub.total} (${pct}%)</span>
+          <span>${escapeHtml(sub.hadir)} / ${escapeHtml(sub.total)} (${escapeHtml(pct)}%)</span>
         </div>
       </td>
-      <td><span class="badge ${badgeCls}">${sub.status}</span></td>
+      <td><span class="badge ${badgeCls}">${escapeHtml(sub.status)}</span></td>
       <td>
         <div class="actions-cell">
           <button class="btn btn-outline btn-sm" onclick="openSubEventDetail(${mock.id}, ${sub.id})">
@@ -611,29 +611,19 @@ function renderSubParticipants(pList) {
   tbody.innerHTML = '';
 
   if (!pList || pList.length === 0) {
-    if (typeof eventsData !== 'undefined') {
-      pList = [
-        { name: 'Andi Pratama', div: 'Divisi Teknologi', status: 'Hadir', time: '19:04', method: 'QR', point: 3 },
-        { name: 'Rizky Ramadhan', div: 'Divisi Kreatif', status: 'Hadir', time: '19:08', method: 'QR', point: 3 },
-        { name: 'Siti Aulia', div: 'Divisi Humas', status: 'Belum Hadir', time: '—', method: '—', point: 0 },
-        { name: 'Fajar Nugraha', div: 'Divisi Teknologi', status: 'Hadir', time: '19:15', method: 'Manual', point: 3 },
-        { name: 'Dina Maharani', div: 'Divisi Keuangan', status: 'Belum Hadir', time: '—', method: '—', point: 0 },
-      ];
-    } else {
-      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:30px;color:var(--slate-400);">Tidak ada peserta untuk Sub Event ini.</td></tr>`;
-      return;
-    }
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:30px;color:var(--slate-400);">Tidak ada peserta untuk Sub Event ini.</td></tr>`;
+    return;
   }
 
   pList.forEach((p, idx) => {
     const isHadir = p.status === 'Hadir';
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td><strong>${p.name}</strong></td>
-      <td>${p.div || 'Anggota'}</td>
-      <td><span class="badge ${isHadir ? 'badge-green' : 'badge-red'}">${p.status}</span></td>
-      <td>${p.time || '—'}</td>
-      <td>${p.method && p.method !== '—' ? `<span class="badge badge-blue">${p.method}</span>` : '—'}</td>
+      <td><strong>${escapeHtml(p.name)}</strong></td>
+      <td>${escapeHtml(p.div || 'Anggota')}</td>
+      <td><span class="badge ${isHadir ? 'badge-green' : 'badge-red'}">${escapeHtml(p.status)}</span></td>
+      <td>${escapeHtml(p.time || '—')}</td>
+      <td>${p.method && p.method !== '—' ? `<span class="badge badge-blue">${escapeHtml(p.method)}</span>` : '—'}</td>
       <td><strong class="${isHadir ? 'point-positive' : 'point-negative'}">${isHadir ? '+3' : (p.status === 'Tidak Hadir' ? '-1' : '0')}</strong></td>
       <td>
         ${!isHadir

@@ -70,13 +70,13 @@ function renderAdminDashboard() {
         subItemsHtml += `
           <div class="managed-tree-item">
             <div>
-              <div class="managed-sub-name">${s.name}</div>
+              <div class="managed-sub-name">${escapeHtml(s.name)}</div>
               <div class="managed-sub-meta">
-                <span><i class="fa-regular fa-calendar"></i> ${s.date}</span>
-                <span><i class="fa-regular fa-clock"></i> ${s.time}</span>
-                <span><i class="fa-solid fa-location-dot"></i> ${s.loc}</span>
-                <span><i class="fa-solid fa-user-check"></i> ${s.hadir} / ${s.total} Hadir</span>
-                <span class="badge ${statusCls}">${s.status}</span>
+                <span><i class="fa-regular fa-calendar"></i> ${escapeHtml(s.date)}</span>
+                <span><i class="fa-regular fa-clock"></i> ${escapeHtml(s.time)}</span>
+                <span><i class="fa-solid fa-location-dot"></i> ${escapeHtml(s.loc)}</span>
+                <span><i class="fa-solid fa-user-check"></i> ${escapeHtml(s.hadir)} / ${escapeHtml(s.total)} Hadir</span>
+                <span class="badge ${statusCls}">${escapeHtml(s.status)}</span>
               </div>
             </div>
             <div style="display:flex;gap:8px;">

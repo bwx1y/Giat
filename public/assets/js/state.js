@@ -11,6 +11,13 @@ let pendingDeleteMemberId = null;
 const eventCrudFlashStorageKey = 'eventCrudFlash';
 let chartInstances = {};
 
+// Koleksi kosong pengganti data dummy. Seluruh data halaman berasal dari
+// payload window.db* yang diserialisasi server; ini hanya menjaga kontrak
+// nama variabel pada jalur fallback.
+let members = [];
+let eventsData = [];
+let attendanceHistory = [];
+
 const navConfig = {
   superadmin: [
     { id: 'dashboard', label: 'Dashboard', icon: 'fa-solid fa-gauge-high' },
