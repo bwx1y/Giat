@@ -20,7 +20,6 @@
             </div>
             <select name="m_role" class="filter-select" id="member-filter-role" onchange="this.form.submit()">
               <option value="">Semua Role</option>
-              <option value="Admin" <?= $mRole === 'Admin' ? 'selected' : '' ?>>Admin</option>
               <option value="Member" <?= $mRole === 'Member' ? 'selected' : '' ?>>Member</option>
             </select>
             <?php if (!empty($mSearch) || !empty($mRole)): ?>

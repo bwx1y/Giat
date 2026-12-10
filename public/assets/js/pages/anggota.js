@@ -6,7 +6,8 @@ function renderMembers() {
   const tbody = document.getElementById('member-tbody');
   tbody.innerHTML = '';
 
-  const list = Array.isArray(window.dbMembers) ? window.dbMembers : members;
+  const list = (Array.isArray(window.dbMembers) ? window.dbMembers : members)
+    .filter(m => String(m.role || '').toLowerCase() !== 'admin');
 
   if (list.length === 0) {
     tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:30px;color:var(--slate-400);">Tidak ada anggota yang ditemukan.</td></tr>';
@@ -14,12 +15,13 @@ function renderMembers() {
   }
 
   list.forEach(m => {
+    const memberId = resolveUserId(m);
     const isActive = m.active === true || m.active === 't' || m.active === 1 || m.active === 'true' || m.status === 'Aktif';
     const row = document.createElement('tr');
     row.innerHTML = `
-      <td>${escapeHtml(m.id)}</td>
+      <td>${escapeHtml(memberId)}</td>
       <td><strong>${escapeHtml(m.full_name || m.name)}</strong></td>
-      <td>${escapeHtml(m.username || m.id)}</td>
+      <td>${escapeHtml(m.username || memberId)}</td>
       <td><span class="badge ${m.role === 'Admin' ? 'badge-blue' : 'badge-gray'}">${escapeHtml(m.role || 'Member')}</span></td>
       <td>${escapeHtml(m.hadir || 0)} sesi</td>
       <td>${escapeHtml(m.absen || 0)} sesi</td>
@@ -27,8 +29,8 @@ function renderMembers() {
       <td><span class="badge ${isActive ? 'badge-green' : 'badge-gray'}">${isActive ? 'Aktif' : 'Non-Aktif'}</span></td>
       <td>
         <div class="actions-cell">
-          <button class="action-link" onclick="editMemberPrompt(${m.id})">Edit</button>
-          <button class="action-link danger" onclick="deleteMemberRow(${m.id})">Hapus</button>
+          <button class="action-link" onclick="editMemberPrompt(${memberId})">Edit</button>
+          <button class="action-link danger" onclick="deleteMemberRow(${memberId})">Hapus</button>
         </div>
       </td>
     `;
@@ -40,22 +42,25 @@ function renderMembers() {
 }
 
 function editMemberPrompt(id) {
-  const list = Array.isArray(window.dbMembers) ? window.dbMembers : members;
-  const m = list.find(item => String(item.id) === String(id));
+  const list = (Array.isArray(window.dbMembers) ? window.dbMembers : members)
+    .filter(m => String(m.role || '').toLowerCase() !== 'admin');
+  const m = list.find(item => String(resolveUserId(item)) === String(id));
   if (!m) { showToast('Data anggota tidak ditemukan.', 'error'); return; }
 
-  document.getElementById('edit-member-id').value = m.id;
+  const memberId = resolveUserId(m);
+  document.getElementById('edit-member-id').value = memberId;
   document.getElementById('edit-member-name').value = m.full_name || m.name || '';
   document.getElementById('edit-member-email').value = m.email || '';
-  document.getElementById('edit-member-username').value = m.username || m.id || '';
+  document.getElementById('edit-member-username').value = m.username || memberId || '';
   document.getElementById('edit-member-role').value = m.role || 'Member';
   document.getElementById('edit-member-password').value = '';
   openModal('modal-edit-member');
 }
 
 function deleteMemberRow(id) {
-  const list = Array.isArray(window.dbMembers) ? window.dbMembers : members;
-  const member = list.find(item => String(item.id) === String(id));
+  const list = (Array.isArray(window.dbMembers) ? window.dbMembers : members)
+    .filter(m => String(m.role || '').toLowerCase() !== 'admin');
+  const member = list.find(item => String(resolveUserId(item)) === String(id));
   if (!member) { showToast('Data anggota tidak ditemukan.', 'error'); return; }
 
   pendingDeleteMemberId = id;

@@ -8,8 +8,15 @@ $mRole   = $_GET['m_role']   ?? '';
 $membersDataList = [];
 
 if (has_role('Admin')) {
+    if (strcasecmp((string) ($_GET['m_role'] ?? ''), 'Admin') === 0) {
+        $_GET['m_role'] = '';
+        $mRole = '';
+    }
     require __DIR__ . '/../admin/users/index.php';
-    $membersDataList = $users ?? [];
+    $membersDataList = array_values(array_filter(
+        $users ?? [],
+        static fn (array $u): bool => strcasecmp((string) ($u['role'] ?? ''), 'Admin') !== 0
+    ));
 }
 
 global $applicationDb;
