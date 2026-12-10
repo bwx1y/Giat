@@ -21,6 +21,8 @@ const navConfig = {
   ],
   admin: [
     { id: 'admin-dashboard', label: 'Event Saya', icon: 'fa-solid fa-list-check' },
+    { id: 'user-dashboard', label: 'Dashboard Anggota', icon: 'fa-solid fa-gauge-high' },
+    { id: 'user-history', label: 'Riwayat', icon: 'fa-solid fa-clock-rotate-left' },
     { id: 'absensi', label: 'Rekap Absensi', icon: 'fa-solid fa-clipboard-list' },
   ],
   member: [

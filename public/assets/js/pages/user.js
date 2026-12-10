@@ -22,6 +22,12 @@ let otpCountdownInterval = null;  // interval countdown timer
 let otpSubmitting = false;        // lock cegah submit ganda
 let otpBoxesBound = false;        // flag: input event sudah terpasang
 
+function scrollToUserEventBlock(eventId) {
+  const el = document.getElementById(`user-event-block-${eventId}`);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
 function renderUserDashboard() {
   const container = document.getElementById('user-events-progress-container');
   if (!container) return;
@@ -30,73 +36,132 @@ function renderUserDashboard() {
   const progressRows = Array.isArray(window.dbUserDashboardProgress)
     ? window.dbUserDashboardProgress
     : [];
-  if (progressRows.length === 0) {
-    container.innerHTML = '<div class="card"><div class="card-body">Belum ada progres event.</div></div>';
-    return;
-  }
+  const joinedEvents = Array.isArray(window.dbUserEvents)
+    ? window.dbUserEvents
+    : [];
 
   const events = new Map();
+  joinedEvents.forEach(ev => {
+    const eventId = String(ev.id);
+    if (!events.has(eventId)) {
+      events.set(eventId, {
+        id: Number(ev.id),
+        name: ev.title || '',
+        startDate: ev.start_date || '',
+        endDate: ev.end_date || '',
+        location: ev.location || '',
+        status: ev.status || 'Not started',
+        myRole: ev.my_role || 'Member',
+        subEvents: [],
+      });
+    }
+  });
+
   progressRows.forEach(row => {
     const eventId = String(row.event_id);
     if (!events.has(eventId)) {
       events.set(eventId, {
+        id: Number(row.event_id),
         name: row.event_title,
         startDate: row.event_start_date,
         endDate: row.event_end_date,
+        location: '',
+        status: 'Not started',
+        myRole: '',
         subEvents: [],
       });
     }
     events.get(eventId).subEvents.push(row);
   });
 
-  events.forEach(ev => {
+  const allUserEvents = Array.from(events.values());
+  const nearestEvent = renderNearestEventCard('user-nearest-event-container', allUserEvents, {
+    mode: 'member',
+    showMyRole: true,
+  });
+
+  if (allUserEvents.length === 0) {
+    container.innerHTML = '<div class="card"><div class="card-body">Belum ada event yang diikuti.</div></div>';
+    return;
+  }
+
+  const now = new Date();
+  allUserEvents.sort((a, b) => {
+    const rA = rankScheduleCloseness(a.startDate, a.endDate, a.status, true, now);
+    const rB = rankScheduleCloseness(b.startDate, b.endDate, b.status, true, now);
+    return (rA.tier - rB.tier) || (rA.distanceMs - rB.distanceMs) || (rA.secondaryMs - rB.secondaryMs);
+  });
+
+  allUserEvents.forEach(ev => {
     let completedCount = 0;
     let eventPoints = 0;
-    const rowsHtml = ev.subEvents.map(sub => {
-      const status = sub.status_kehadiran || 'Upcoming';
-      const point = Number(sub.point_obtained) || 0;
-      const statusCls = status === 'Hadir'
-        ? 'status-hadir'
-        : status === 'Tidak Hadir'
-          ? 'status-absen'
-          : 'status-upcoming';
-      const statusIcon = status === 'Hadir'
-        ? '<i class="fa-solid fa-check"></i>'
-        : status === 'Tidak Hadir'
-          ? '<i class="fa-solid fa-xmark"></i>'
-          : '<i class="fa-regular fa-circle"></i>';
-      const pointText = status === 'Upcoming'
-        ? '<span style="color:var(--slate-400)">Upcoming</span>'
-        : `<strong class="${point > 0 ? 'point-positive' : 'point-negative'}">${point > 0 ? '+' : ''}${point} Point</strong>`;
-      const date = formatUserDashboardDate(sub.meeting_start_date);
-      const startTime = formatUserDashboardTime(sub.meeting_start_date);
-      const endTime = formatUserDashboardTime(sub.meeting_end_date);
+    const rowsHtml = ev.subEvents.length === 0
+      ? '<div style="padding:12px 14px;font-size:13px;color:var(--slate-400);background:var(--slate-50);border-radius:8px;">Belum ada Sub Event yang dijadwalkan pada event ini.</div>'
+      : ev.subEvents.map(sub => {
+        const status = sub.status_kehadiran || 'Upcoming';
+        const point = Number(sub.point_obtained) || 0;
+        const statusCls = status === 'Hadir'
+          ? 'status-hadir'
+          : status === 'Tidak Hadir'
+            ? 'status-absen'
+            : 'status-upcoming';
+        const statusIcon = status === 'Hadir'
+          ? '<i class="fa-solid fa-check"></i>'
+          : status === 'Tidak Hadir'
+            ? '<i class="fa-solid fa-xmark"></i>'
+            : '<i class="fa-regular fa-circle"></i>';
+        const pointText = status === 'Upcoming'
+          ? '<span style="color:var(--slate-400)">Upcoming</span>'
+          : `<strong class="${point > 0 ? 'point-positive' : 'point-negative'}">${point > 0 ? '+' : ''}${point} Point</strong>`;
+        const date = formatUserDashboardDate(sub.meeting_start_date);
+        const startTime = formatUserDashboardTime(sub.meeting_start_date);
+        const endTime = formatUserDashboardTime(sub.meeting_end_date);
 
-      if (status !== 'Upcoming') completedCount++;
-      eventPoints += point;
+        if (status !== 'Upcoming') completedCount++;
+        eventPoints += point;
 
-      return `
-        <div class="user-subevent-row ${statusCls}">
-          <div style="display:flex;align-items:center;">
-            <span class="subevent-status-icon">${statusIcon}</span>
-            <div>
-              <strong>${escapeUserDashboardText(sub.meeting_title || '')}</strong>
-              <span style="font-size:12px;color:var(--slate-400);margin-left:8px;">· ${escapeUserDashboardText(date)}, ${escapeUserDashboardText(startTime)}${endTime ? ` - ${escapeUserDashboardText(endTime)}` : ''}</span>
+        return `
+          <div class="user-subevent-row ${statusCls}">
+            <div style="display:flex;align-items:center;">
+              <span class="subevent-status-icon">${statusIcon}</span>
+              <div>
+                <strong>${escapeUserDashboardText(sub.meeting_title || '')}</strong>
+                <span style="font-size:12px;color:var(--slate-400);margin-left:8px;">· ${escapeUserDashboardText(date)}, ${escapeUserDashboardText(startTime)}${endTime ? ` - ${escapeUserDashboardText(endTime)}` : ''}</span>
+              </div>
             </div>
+            <div>${pointText}</div>
           </div>
-          <div>${pointText}</div>
-        </div>
-      `;
-    }).join('');
+        `;
+      }).join('');
+
+    const computedStatus = computeScheduleStatus(ev.startDate, ev.endDate, ev.status, true);
+    const statusBadgeCls = getScheduleBadgeClass(computedStatus, 'badge-blue', 'badge-gray');
+    const isNearest = nearestEvent && String(nearestEvent.id) === String(ev.id);
+    const nearestBadgeHtml = isNearest
+      ? '<span class="badge badge-blue" style="margin-left:6px;"><i class="fa-solid fa-bolt"></i> Terdekat</span>'
+      : '';
+    const roleBadgeHtml = ev.myRole
+      ? `<span class="badge ${String(ev.myRole).toLowerCase() === 'admin' ? 'badge-purple' : 'badge-gray'}" style="margin-left:6px;">${String(ev.myRole).toLowerCase() === 'admin' ? 'PIC' : 'Anggota'}</span>`
+      : '';
+
     const dateRange = ev.startDate && ev.endDate
       ? `${formatUserDashboardDate(ev.startDate)} s/d ${formatUserDashboardDate(ev.endDate)}`
-      : 'Belum diatur';
+      : (ev.startDate ? formatUserDashboardDate(ev.startDate) : 'Belum diatur');
     const block = document.createElement('div');
     block.className = 'user-event-block';
+    block.id = `user-event-block-${ev.id}`;
+    if (isNearest) {
+      block.style.borderColor = 'var(--blue-300)';
+    }
     block.innerHTML = `
       <div class="user-event-head">
         <div>
-          <div class="user-event-title">${escapeUserDashboardText(ev.name || '')}</div>
+          <div class="user-event-title">
+            ${escapeUserDashboardText(ev.name || '')}
+            <span class="badge ${statusBadgeCls}" style="margin-left:8px;">${escapeUserDashboardText(computedStatus)}</span>
+            ${roleBadgeHtml}
+            ${nearestBadgeHtml}
+          </div>
           <div class="user-event-dates"><i class="fa-regular fa-calendar"></i> ${escapeUserDashboardText(dateRange)}</div>
         </div>
         <div style="text-align:right;">

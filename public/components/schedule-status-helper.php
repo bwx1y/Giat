@@ -61,3 +61,22 @@ if (!function_exists('compute_schedule_status')) {
         return 'in progress';
     }
 }
+
+if (!function_exists('matches_fe_search')) {
+    /**
+     * Pencarian substring case-insensitive untuk memfilter data di sisi FE.
+     */
+    function matches_fe_search(string $query, ?string ...$fields): bool
+    {
+        $needle = trim($query);
+        if ($needle === '') {
+            return true;
+        }
+        foreach ($fields as $field) {
+            if ($field !== null && $field !== '' && stripos($field, $needle) !== false) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

@@ -19,8 +19,15 @@ function renderDashboardStats() {
     document.getElementById('stat-total-subevents').textContent = totalSubs;
   }
 
+  const nearestSource = (db && Array.isArray(db.allEvents))
+    ? db.allEvents
+    : (db && Array.isArray(db.events) ? db.events : eventsData);
+  const nearestAdminEvent = renderNearestEventCard('superadmin-nearest-event-container', nearestSource, {
+    mode: 'manage',
+  });
+
   _renderLeaderboard(db);
-  _renderDashboardEventsTable(db);
+  _renderDashboardEventsTable(db, nearestAdminEvent ? nearestAdminEvent.id : null);
 }
 
 function _renderLeaderboard(db) {
@@ -55,12 +62,12 @@ function _leaderboardRow(idx, name, meta, point) {
   return row;
 }
 
-function _renderDashboardEventsTable(db) {
+function _renderDashboardEventsTable(db, nearestEventId = null) {
   const tbody = document.getElementById('dashboard-events-tbody');
   tbody.innerHTML = '';
 
   let eventList = eventsData;
-  if (db && db.events && db.events.length > 0) {
+  if (db && Array.isArray(db.events)) {
     eventList = db.events.map(ev => ({
       id: ev.id,
       name: ev.title,
@@ -71,8 +78,6 @@ function _renderDashboardEventsTable(db) {
       totalPeserta: parseInt(ev.member_count) || 0,
       status: computeScheduleStatus(ev.start_date, ev.end_date, ev.status, true),
     }));
-  } else if (db && Array.isArray(db.events) && db.events.length === 0) {
-    eventList = [];
   }
 
   if (eventList.length === 0) {
@@ -82,9 +87,13 @@ function _renderDashboardEventsTable(db) {
 
   eventList.forEach(ev => {
     const badgeCls = getScheduleBadgeClass(ev.status, 'badge-blue', 'badge-gray');
+    const isNearest = nearestEventId !== null && String(ev.id) === String(nearestEventId);
+    const nearestBadgeHtml = isNearest
+      ? ' <span class="badge badge-blue" style="margin-left:6px;"><i class="fa-solid fa-bolt"></i> Terdekat</span>'
+      : '';
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td><strong>${ev.name}</strong></td>
+      <td><strong>${ev.name}</strong>${nearestBadgeHtml}</td>
       <td>${ev.dateRange}</td>
       <td><span class="subevent-tree-badge"><i class="fa-solid fa-sitemap"></i> ${ev.subEvents.length || 0} Sub Event</span></td>
       <td>${ev.totalPeserta} Peserta</td>

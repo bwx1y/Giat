@@ -49,12 +49,22 @@ function renderAdminDashboard() {
     });
   }
 
+  const nearestPicEvent = renderNearestEventCard(
+    'admin-nearest-event-container',
+    Array.isArray(window.dbAdminAllEvents) ? window.dbAdminAllEvents : (window.dbAdminEvents || list),
+    { mode: 'manage' }
+  );
+
   list.forEach(ev => {
     const assignedSubs = Array.isArray(ev.subEvents)
       ? ev.subEvents.filter(s => currentRole === 'admin' || currentRole === 'superadmin' || !s.pic || (s.pic && s.pic.toLowerCase().includes('budi')))
       : [];
 
     hasAny = true;
+    const isNearest = nearestPicEvent && String(nearestPicEvent.id) === String(ev.id);
+    const nearestBadgeHtml = isNearest
+      ? '<span class="badge badge-blue" style="font-size:11px;"><i class="fa-solid fa-bolt"></i> Terdekat</span>'
+      : '';
 
     let subItemsHtml = '';
     if (assignedSubs.length === 0) {
@@ -97,6 +107,7 @@ function renderAdminDashboard() {
             <i class="fa-solid fa-layer-group" style="color:var(--blue-600)"></i>
             <span>${ev.name}</span>
             <span class="badge ${getScheduleBadgeClass(ev.status, 'badge-blue', 'badge-gray')}" style="font-size:11px;">${ev.status}</span>
+            ${nearestBadgeHtml}
           </div>
           <div style="font-size:12.5px;color:var(--slate-400);margin-top:2px;">
             ${assignedSubs.length} Sub Event
@@ -117,6 +128,9 @@ function renderAdminDashboard() {
   });
 
   if (!hasAny) {
-    container.innerHTML = `<div class="empty-state"><i class="fa-solid fa-calendar-check"></i><p>Belum ada Event atau Sub Event. Klik tombol <strong>"+ Tambah Sub Event"</strong> di atas untuk membuat Sub Event baru.</p></div>`;
+    const isFiltering = window.location.search.includes('search=') || window.location.search.includes('status=');
+    container.innerHTML = isFiltering
+      ? `<div class="empty-state"><i class="fa-solid fa-magnifying-glass"></i><p>Tidak ada Event atau Sub Event yang cocok dengan pencarian.</p></div>`
+      : `<div class="empty-state"><i class="fa-solid fa-calendar-check"></i><p>Belum ada Event atau Sub Event. Klik tombol <strong>"+ Tambah Sub Event"</strong> di atas untuk membuat Sub Event baru.</p></div>`;
   }
 }

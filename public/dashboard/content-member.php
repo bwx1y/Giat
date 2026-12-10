@@ -3,11 +3,51 @@
 
 $memberDashboardStats    = [];
 $memberDashboardProgress = [];
+$memberJoinedEvents      = [];
 
 if (has_role('Member')) {
     require __DIR__ . '/../member/index.php';
     $memberDashboardStats    = $statch[0] ?? [];
-    $memberDashboardProgress = $event;
+    $memberDashboardProgress = $event ?? [];
+
+    $_hadMemPage   = array_key_exists('page', $_GET);
+    $_prevMemPage  = $_GET['page'] ?? null;
+    $_hadMemSize   = array_key_exists('size', $_GET);
+    $_prevMemSize  = $_GET['size'] ?? null;
+    $_hadMemSearch = array_key_exists('search', $_GET);
+    $_prevMemSearch = $_GET['search'] ?? null;
+    $_hadMemStatus = array_key_exists('status', $_GET);
+    $_prevMemStatus = $_GET['status'] ?? null;
+
+    $_GET['page'] = 1;
+    $_GET['size'] = 200;
+    unset($_GET['search'], $_GET['status']);
+
+    ob_start();
+    require __DIR__ . '/../member/event/index.php';
+    ob_end_clean();
+    $memberJoinedEvents = is_array($result ?? null) ? $result : [];
+
+    if ($_hadMemPage) {
+        $_GET['page'] = $_prevMemPage;
+    } else {
+        unset($_GET['page']);
+    }
+    if ($_hadMemSize) {
+        $_GET['size'] = $_prevMemSize;
+    } else {
+        unset($_GET['size']);
+    }
+    if ($_hadMemSearch) {
+        $_GET['search'] = $_prevMemSearch;
+    } else {
+        unset($_GET['search']);
+    }
+    if ($_hadMemStatus) {
+        $_GET['status'] = $_prevMemStatus;
+    } else {
+        unset($_GET['status']);
+    }
 }
 
 $memberDashboardName = htmlspecialchars(
@@ -61,10 +101,12 @@ $memberAttendanceRate = (float) ($memberDashboardStats['tingkat_kehadiran']  ?? 
     <i class="fa-solid fa-qrcode"></i>
   </button>
 
+  <div id="user-nearest-event-container"></div>
+
   <div class="section-header">
     <h2 class="section-title">Daftar Event & Progres Sub Event</h2>
     <div class="d-flex align-items-center gap-2">
-      <form method="POST" action="/dashboard">
+      <form method="POST" action="<?= !empty($isEventAdmin) ? '/dashboard?page_view=user-dashboard' : '/dashboard' ?>">
         <?= csrf_field() ?>
         <button type="submit" class="btn btn-outline btn-sm">Muat Ulang Data</button>
       </form>
@@ -79,6 +121,10 @@ $memberAttendanceRate = (float) ($memberDashboardStats['tingkat_kehadiran']  ?? 
 <script>
   window.dbUserDashboardProgress = <?= json_encode(
       $memberDashboardProgress,
+      JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+  ) ?>;
+  window.dbUserEvents = <?= json_encode(
+      $memberJoinedEvents,
       JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
   ) ?>;
 </script>

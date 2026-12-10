@@ -11,8 +11,7 @@ $previousSearch = $_GET['search'] ?? null;
 $hadStatus = array_key_exists('status', $_GET);
 $previousStatus = $_GET['status'] ?? null;
 
-$_GET['search'] = $dashSearch;
-unset($_GET['status']);
+unset($_GET['search'], $_GET['status']);
 require __DIR__ . '/../admin/index.php';
 
 if ($hadSearch) {
@@ -28,7 +27,15 @@ if ($hadStatus) {
 
 $dashEvents = array_values(array_filter(
     $eventsResult ?? [],
-    static function (array $ev) use ($dashStatus): bool {
+    static function (array $ev) use ($dashSearch, $dashStatus): bool {
+        if (!matches_fe_search(
+            $dashSearch,
+            $ev['title'] ?? null,
+            $ev['description'] ?? null,
+            $ev['location'] ?? null
+        )) {
+            return false;
+        }
         if ($dashStatus === '') {
             return true;
         }
@@ -68,6 +75,7 @@ $dashboardData = [
         'avgAttendance'  => $dashAvgAttendance,
     ],
     'events'      => $dashEvents,
+    'allEvents'   => array_values($eventsResult ?? []),
     'trend'       => $dashTrend,
     'leaderboard' => $dashLeaderboard,
 ];
@@ -103,6 +111,8 @@ $dashboardData = [
             </div>
           </div>
         </div>
+
+        <div id="superadmin-nearest-event-container"></div>
 
         <div class="dashboard-grid">
 
@@ -144,9 +154,12 @@ $dashboardData = [
               </button>
             </div>
             <form method="GET" action="/dashboard" class="toolbar">
-              <div class="search-wrap search-wrap-sm">
-                <i class="fa-solid fa-magnifying-glass"></i>
-                <input type="text" name="dash_search" id="search-dashboard" placeholder="Cari Event Utama…" value="<?= htmlspecialchars($dashSearch) ?>" />
+              <div class="search-group">
+                <div class="search-wrap search-wrap-sm">
+                  <i class="fa-solid fa-magnifying-glass"></i>
+                  <input type="text" name="dash_search" id="search-dashboard" placeholder="Cari Event Utama…" value="<?= htmlspecialchars($dashSearch) ?>" />
+                </div>
+                <button type="submit" class="btn btn-blue btn-search">Cari</button>
               </div>
               <select name="dash_status" class="filter-select" id="filter-dashboard-status" onchange="this.form.submit()">
                 <option value="">Semua Status</option>
@@ -154,7 +167,6 @@ $dashboardData = [
                 <option value="in progress" <?= strcasecmp($dashStatus, 'in progress') === 0 ? 'selected' : '' ?>>in progress</option>
                 <option value="Done" <?= strcasecmp($dashStatus, 'Done') === 0 ? 'selected' : '' ?>>Done</option>
               </select>
-              <button type="submit" class="btn btn-blue btn-sm">Cari</button>
               <?php if (!empty($dashSearch) || !empty($dashStatus)): ?>
                 <a href="/dashboard" class="btn btn-outline btn-sm">Reset</a>
               <?php endif; ?>
