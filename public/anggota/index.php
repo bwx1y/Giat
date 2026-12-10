@@ -1,5 +1,7 @@
 <?php
 
+require_role('Admin');
+
 $mSearch = $_GET['m_search'] ?? '';
 $mRole   = $_GET['m_role']   ?? '';
 

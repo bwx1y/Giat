@@ -38,12 +38,12 @@ function renderAbsensiList() {
     tr.dataset.subevent = item.subEvent.toLowerCase();
     tr.dataset.status = item.status;
     tr.innerHTML = `
-      <td><strong>${item.member}</strong></td>
-      <td>${item.event}</td>
-      <td><span class="subevent-tree-badge"><i class="fa-solid fa-sitemap"></i> ${item.subEvent}</span></td>
-      <td>${item.date}</td>
-      <td><span class="badge ${isHadir ? 'badge-green' : 'badge-red'}">${item.status}</span></td>
-      <td>${item.method !== '—' ? `<span class="badge badge-blue">${item.method}</span>` : '—'}</td>
+      <td><strong>${escapeHtml(item.member)}</strong></td>
+      <td>${escapeHtml(item.event)}</td>
+      <td><span class="subevent-tree-badge"><i class="fa-solid fa-sitemap"></i> ${escapeHtml(item.subEvent)}</span></td>
+      <td>${escapeHtml(item.date)}</td>
+      <td><span class="badge ${isHadir ? 'badge-green' : 'badge-red'}">${escapeHtml(item.status)}</span></td>
+      <td>${item.method !== '—' ? `<span class="badge badge-blue">${escapeHtml(item.method)}</span>` : '—'}</td>
       <td><strong class="${isHadir ? 'point-positive' : 'point-negative'}">${isHadir ? '+3' : '-1'}</strong></td>
       <td>
         ${Array.isArray(window.dbAttendance)

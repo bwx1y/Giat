@@ -1,23 +1,27 @@
 <?php
 
-$_GET['page'] = $_GET['page'] ?? 1;
-$_GET['size'] = $_GET['size'] ?? 1000;
+require_login();
 
+$_GET['page'] = max(1, (int) ($_GET['page'] ?? 1));
+$_GET['size'] = min(max((int) ($_GET['size'] ?? 100), 1), 100);
+
+$_absiIsSuperAdmin = has_role('Admin');
 $_absiIsEventAdmin = false;
-if (is_logged_in()) {
+
+if (!$_absiIsSuperAdmin) {
     $_absiCurrentUser = current_user();
-    if (($_absiCurrentUser['role'] ?? null) !== 'Admin' && isset($_absiCurrentUser['id'])) {
+    if (isset($_absiCurrentUser['id'])) {
         global $applicationDb;
         $eaStmt = $applicationDb->prepare(
-            'SELECT DISTINCT event_id FROM user_events WHERE user_id = :user_id AND deleted_at IS NULL'
+            "SELECT 1 FROM user_events WHERE user_id = :user_id AND role = 'Admin' AND deleted_at IS NULL LIMIT 1"
         );
         $eaStmt->execute(['user_id' => $_absiCurrentUser['id']]);
-        foreach ($eaStmt->fetchAll(PDO::FETCH_COLUMN) as $eaId) {
-            if ((user_role_event((int) $eaId)['role'] ?? null) === 'Admin') {
-                $_absiIsEventAdmin = true;
-                break;
-            }
-        }
+        $_absiIsEventAdmin = (bool) $eaStmt->fetchColumn();
+    }
+
+    if (!$_absiIsEventAdmin) {
+        http_response_code(403);
+        exit('Forbidden');
     }
 }
 

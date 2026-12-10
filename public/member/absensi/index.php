@@ -44,7 +44,7 @@ $sql = "
     WITH user_my_events AS (
         SELECT event_id 
         FROM user_events 
-        WHERE user_id = :logged_in_user AND deleted_at IS NULL
+        WHERE user_id = :logged_in_user AND role = 'Admin' AND deleted_at IS NULL
     )
     SELECT v.* 
     FROM vw_absent v
@@ -65,4 +65,3 @@ $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
 
 $stmt->execute();
 $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
-var_dump($results);

@@ -59,7 +59,7 @@ require_once __DIR__ . '/modals.php';
 require_once __DIR__ . '/toast.php';
 ?>
 <script>
-  window.currentUser             = <?= json_encode($currentUser) ?>;
+  window.currentUser             = <?= json_encode(is_array($currentUser) ? array_diff_key($currentUser, ['password' => true, 'deleted_at' => true]) : $currentUser) ?>;
   window.isEventAdmin            = <?= json_encode($isEventAdmin) ?>;
   window.canManageEventMembers   = <?= json_encode((bool) $canManageEventMembers) ?>;
   window.routeParams             = <?= json_encode($route_params ?? []) ?>;

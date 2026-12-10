@@ -1121,7 +1121,9 @@ INSERT INTO user_events (user_id, event_id, role, created_at) VALUES
 (20, 60, 'Member', NOW());
 
 -- 5. Insert 880 data ke tabel user_meetings
-INSERT INTO user_meetings (user_id, meeting_id, attendance_method, created_at) VALUES
+INSERT INTO user_meetings (user_event_id, meeting_id, attendance_method, created_at)
+SELECT ue.id, v.meeting_id, v.attendance_method::attendance_method, v.created_at
+FROM (VALUES
 (1, 1, 'Qr', NOW() - INTERVAL '149 days' + INTERVAL '2 hours'),
 (3, 1, 'Qr', NOW() - INTERVAL '149 days' + INTERVAL '2 hours'),
 (4, 1, 'Qr', NOW() - INTERVAL '149 days' + INTERVAL '2 hours'),
@@ -2001,7 +2003,12 @@ INSERT INTO user_meetings (user_id, meeting_id, attendance_method, created_at) V
 (15, 72, 'Qr', NOW() + INTERVAL '1 hours'),
 (17, 72, 'Manually', NOW() + INTERVAL '1 hours'),
 (18, 72, 'Qr', NOW() + INTERVAL '1 hours'),
-(20, 72, 'Qr', NOW() + INTERVAL '1 hours');
+(20, 72, 'Qr', NOW() + INTERVAL '1 hours')
+) AS v(user_id, meeting_id, attendance_method, created_at)
+JOIN meetings m ON m.id = v.meeting_id
+JOIN user_events ue ON ue.user_id = v.user_id
+    AND ue.event_id = m.event_id
+    AND ue.deleted_at IS NULL;
 
 -- 6. Refresh materialized view untuk sinkronisasi tren 6 bulan
 REFRESH MATERIALIZED VIEW mv_attendance_trend_6_months;

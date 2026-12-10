@@ -1,44 +1,47 @@
 <?php
 
-require_once __DIR__ . '/../components/schedule-status-helper.php';
+require_login();
 
 $eventSearch = $_GET['search'] ?? '';
 $eventStatus = $_GET['status'] ?? '';
 
-$_GET['page'] = $_GET['page'] ?? 1;
-$_GET['size'] = (!empty($eventSearch) || !empty($eventStatus)) ? 200 : ($_GET['size'] ?? 50);
-unset($_GET['search'], $_GET['status']);
-require __DIR__ . '/../admin/event/index.php';
-if ($eventSearch !== '') {
-    $_GET['search'] = $eventSearch;
-}
-if ($eventStatus !== '') {
-    $_GET['status'] = $eventStatus;
-}
+$_GET['page'] = max(1, (int) ($_GET['page'] ?? 1));
+$_GET['size'] = min(max((int) ($_GET['size'] ?? 50), 1), 100);
 
-$eventsDataList = array_values(array_filter(
-    $result ?? [],
-    static function (array $ev) use ($eventSearch, $eventStatus): bool {
-        if (!matches_fe_search(
-            $eventSearch,
-            $ev['title'] ?? null,
-            $ev['description'] ?? null,
-            $ev['location'] ?? null
-        )) {
-            return false;
-        }
-        if ($eventStatus === '') {
-            return true;
-        }
-        $computed = compute_schedule_status(
-            $ev['start_date'] ?? null,
-            $ev['end_date'] ?? null,
-            $ev['status'] ?? 'Not started',
-            true
+if (has_role('Admin')) {
+    require __DIR__ . '/../admin/event/index.php';
+    $eventsDataList = $result;
+} else {
+    $currentUserId = current_user()['id'] ?? null;
+    if ($currentUserId === null) {
+        $eventsDataList = [];
+    } else {
+        $filter = [
+            [
+                'key' => 'search',
+                'query' => 'title LIKE :search',
+                'value' => $eventSearch !== '' ? "$eventSearch%" : null,
+            ],
+            [
+                'key' => 'status',
+                'query' => 'title = :status',
+                'value' => $eventStatus !== '' ? $eventStatus : null,
+            ],
+            [
+                'key' => 'user_id',
+                'query' => 'EXISTS (SELECT 1 FROM user_events ue WHERE ue.event_id = vw_event.id AND ue.user_id = :user_id AND ue.deleted_at IS NULL)',
+                'value' => $currentUserId,
+            ],
+        ];
+        $stmt = queryBuilder(
+            table: 'vw_event',
+            filters: $filter,
+            size: $_GET['size'],
+            page: $_GET['page'],
         );
-        return strcasecmp($computed, $eventStatus) === 0;
+        $eventsDataList = $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
-));
+}
 
 $contentFile = __DIR__ . '/content.php';
 require __DIR__ . '/../components/layout.php';

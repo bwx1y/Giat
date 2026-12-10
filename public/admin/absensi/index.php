@@ -1,6 +1,6 @@
 <?php
-$page = $_GET['page'] ?? 1;
-$size = $_GET['size'] ?? 10;
+$page = max(1, (int) ($_GET['page'] ?? 1));
+$size = min(max((int) ($_GET['size'] ?? 10), 1), 100);
 $offside = ($page - 1) * $size;
 
 $search = $_GET['search'] ?? null;

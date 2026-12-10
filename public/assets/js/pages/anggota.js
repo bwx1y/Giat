@@ -17,13 +17,13 @@ function renderMembers() {
     const isActive = m.active === true || m.active === 't' || m.active === 1 || m.active === 'true' || m.status === 'Aktif';
     const row = document.createElement('tr');
     row.innerHTML = `
-      <td>${m.id}</td>
-      <td><strong>${m.full_name || m.name}</strong></td>
-      <td>${m.username || m.id}</td>
-      <td><span class="badge ${m.role === 'Admin' ? 'badge-blue' : 'badge-gray'}">${m.role || 'Member'}</span></td>
-      <td>${m.hadir || 0} sesi</td>
-      <td>${m.absen || 0} sesi</td>
-      <td><strong style="color:var(--blue-600);font-size:14px;">${m.point || 0} pt</strong></td>
+      <td>${escapeHtml(m.id)}</td>
+      <td><strong>${escapeHtml(m.full_name || m.name)}</strong></td>
+      <td>${escapeHtml(m.username || m.id)}</td>
+      <td><span class="badge ${m.role === 'Admin' ? 'badge-blue' : 'badge-gray'}">${escapeHtml(m.role || 'Member')}</span></td>
+      <td>${escapeHtml(m.hadir || 0)} sesi</td>
+      <td>${escapeHtml(m.absen || 0)} sesi</td>
+      <td><strong style="color:var(--blue-600);font-size:14px;">${escapeHtml(m.point || 0)} pt</strong></td>
       <td><span class="badge ${isActive ? 'badge-green' : 'badge-gray'}">${isActive ? 'Aktif' : 'Non-Aktif'}</span></td>
       <td>
         <div class="actions-cell">

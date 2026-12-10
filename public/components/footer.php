@@ -1,5 +1,4 @@
 <script src="/assets/js/bootstrap.bundle.js"></script>
-  <script src="/assets/js/mock-data.js"></script>
 
   <!-- State & config -->
   <script src="/assets/js/state.js"></script>

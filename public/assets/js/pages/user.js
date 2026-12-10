@@ -777,12 +777,12 @@ function renderUserHistory() {
     const isHadir = item.status === 'Present';
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td><strong>${item.main_event}</strong></td>
-      <td><span class="subevent-tree-badge"><i class="fa-solid fa-sitemap"></i> ${item.sub_event}</span></td>
-      <td>${item.date}</td>
+      <td><strong>${escapeHtml(item.main_event)}</strong></td>
+      <td><span class="subevent-tree-badge"><i class="fa-solid fa-sitemap"></i> ${escapeHtml(item.sub_event)}</span></td>
+      <td>${escapeHtml(item.date)}</td>
       <td><span class="badge ${isHadir ? 'badge-green' : 'badge-red'}">${isHadir ? 'Hadir' : 'Tidak Hadir'}</span></td>
-      <td>${item.method !== '—' ? `<span class="badge badge-blue">${item.method}</span>` : '—'}</td>
-      <td><strong class="${isHadir ? 'point-positive' : 'point-negative'}">${item.point}</strong></td>
+      <td>${item.method !== '—' ? `<span class="badge badge-blue">${escapeHtml(item.method)}</span>` : '—'}</td>
+      <td><strong class="${isHadir ? 'point-positive' : 'point-negative'}">${escapeHtml(item.point)}</strong></td>
     `;
     tbody.appendChild(tr);
   });

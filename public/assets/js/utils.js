@@ -2,6 +2,15 @@
 // utils.js — Helper umum yang dipakai lintas modul
 // ============================================================
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function formatDateId(dateStr) {
   const parts = String(dateStr || '').split('-');
   if (parts.length === 3) {
