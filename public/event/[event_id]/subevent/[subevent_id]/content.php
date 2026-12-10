@@ -73,11 +73,13 @@
         <div class="card-subtitle">Absensi real-time melalui scan QR code atau manual oleh PIC</div>
       </div>
       <form method="GET" action="/event/<?= (int)$_subDetailEventId ?>/subevent/<?= (int)$_subDetailMeetingId ?>" class="d-flex align-items-center gap-2">
-        <div class="search-wrap search-wrap-sm">
-          <i class="fa-solid fa-magnifying-glass"></i>
-          <input type="text" name="q" placeholder="Cari peserta…" value="<?= htmlspecialchars($_subSearch) ?>" oninput="filterSubParticipants(this.value)" />
+        <div class="search-group">
+          <div class="search-wrap search-wrap-sm">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" name="q" id="sub-participant-search" placeholder="Cari peserta…" value="<?= htmlspecialchars($_subSearch) ?>" oninput="filterSubParticipants(this.value)" />
+          </div>
+          <button type="submit" class="btn btn-blue btn-search">Cari</button>
         </div>
-        <button type="submit" class="btn btn-blue btn-sm">Cari</button>
         <?php if (!empty($_subSearch)): ?>
           <a href="/event/<?= (int)$_subDetailEventId ?>/subevent/<?= (int)$_subDetailMeetingId ?>" class="btn btn-outline btn-sm">Reset</a>
         <?php endif; ?>

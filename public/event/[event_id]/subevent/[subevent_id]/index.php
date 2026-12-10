@@ -30,12 +30,15 @@ require __DIR__ . '/../../../../admin/event/[id]/meeting/[meeting_id]/update/ind
 $_dbSubMeetingDetail = $meeting ?? null;
 
 global $applicationDb;
-$pQuery  = 'SELECT v.user_id, v.member_name AS name, v.method, v.status,
+$pQuery  = "SELECT v.user_id, v.member_name AS name, v.method, v.status,
                    um.created_at AS attended_at,
+                   CASE WHEN ue.role = 'Admin' THEN 'PIC' ELSE 'Anggota' END AS div,
+                   CASE WHEN ue.role = 'Admin' THEN 1 ELSE 0 END AS is_pic,
                    CASE WHEN v.status = 1 THEN 3 ELSE 0 END AS point
             FROM vw_absent v
             LEFT JOIN user_meetings um ON um.user_id = v.user_id AND um.meeting_id = v.meeting_id AND um.deleted_at IS NULL
-            WHERE v.meeting_id = :meeting_id';
+            LEFT JOIN user_events ue ON ue.user_id = v.user_id AND ue.event_id = v.event_id AND ue.deleted_at IS NULL
+            WHERE v.meeting_id = :meeting_id";
 $pParams = [':meeting_id' => $_subDetailMeetingId];
 
 if (!empty($_subSearch)) {
@@ -43,7 +46,7 @@ if (!empty($_subSearch)) {
     $pParams[':search'] = '%' . $_subSearch . '%';
 }
 
-$pQuery .= ' ORDER BY v.status DESC, v.member_name ASC';
+$pQuery .= ' ORDER BY is_pic DESC, v.status DESC, v.member_name ASC';
 
 $pStmt = $applicationDb->prepare($pQuery);
 $pStmt->execute($pParams);

@@ -640,15 +640,19 @@ function renderSubEventDetail(evId, subId) {
     }
 
     if (Array.isArray(window.dbSubParticipants)) {
-      participants = window.dbSubParticipants.map(p => ({
-        id: p.user_id,
-        name: p.name || 'Peserta',
-        div: p.div || 'Anggota',
-        status: Number(p.status) === 1 ? 'Hadir' : 'Tidak Hadir',
-        time: p.attended_at ? p.attended_at.split(' ')[1]?.slice(0, 5) || '—' : '—',
-        method: p.method || '—',
-        point: Number(p.status) === 1 ? 3 : -1,
-      }));
+      participants = window.dbSubParticipants.map(p => {
+        const isPic = Number(p.is_pic) === 1 || String(p.div || '').toUpperCase() === 'PIC';
+        return {
+          id: p.user_id,
+          name: p.name || 'Peserta',
+          div: isPic ? 'PIC' : (p.div || 'Anggota'),
+          isPic,
+          status: Number(p.status) === 1 ? 'Hadir' : 'Tidak Hadir',
+          time: p.attended_at ? p.attended_at.split(' ')[1]?.slice(0, 5) || '—' : '—',
+          method: p.method || '—',
+          point: Number(p.status) === 1 ? 3 : -1,
+        };
+      });
     }
   } else {
     const ev = eventsData.find(e => e.id === evId);
@@ -793,7 +797,7 @@ function renderSubParticipants(pList) {
   tbody.innerHTML = '';
 
   if (!pList || pList.length === 0) {
-    if (typeof eventsData !== 'undefined') {
+    if (!Array.isArray(window.dbSubParticipants) && typeof eventsData !== 'undefined') {
       pList = [
         { name: 'Andi Pratama', div: 'Divisi Teknologi', status: 'Hadir', time: '19:04', method: 'QR', point: 3 },
         { name: 'Rizky Ramadhan', div: 'Divisi Kreatif', status: 'Hadir', time: '19:08', method: 'QR', point: 3 },
@@ -802,12 +806,18 @@ function renderSubParticipants(pList) {
         { name: 'Dina Maharani', div: 'Divisi Keuangan', status: 'Belum Hadir', time: '—', method: '—', point: 0 },
       ];
     } else {
-      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:30px;color:var(--slate-400);">Tidak ada peserta untuk Sub Event ini.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:30px;color:var(--slate-400);">Tidak ada peserta yang ditemukan untuk Sub Event ini.</td></tr>`;
       return;
     }
   }
 
-  pList.forEach((p, idx) => {
+  const sortedList = [...pList].sort((a, b) => {
+    const aPic = a.isPic || String(a.div || '').toUpperCase() === 'PIC' ? 1 : 0;
+    const bPic = b.isPic || String(b.div || '').toUpperCase() === 'PIC' ? 1 : 0;
+    return bPic - aPic;
+  });
+
+  sortedList.forEach((p, idx) => {
     const isHadir = p.status === 'Hadir';
     const tr = document.createElement('tr');
     tr.innerHTML = `
@@ -917,10 +927,35 @@ function koreksiAbsenSubParticipant(idx, userId) {
 }
 
 function filterSubParticipants(q) {
-  q = q.toLowerCase();
+  const query = String(q || '').trim().toLowerCase();
+  const tbody = document.getElementById('sub-participants-tbody');
+  let visibleCount = 0;
+  let hasDataRows = false;
+
   document.querySelectorAll('#sub-participants-tbody tr').forEach(row => {
-    row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+    if (row.id === 'sub-participants-empty-filter-row') return;
+    if (row.children.length < 2) return;
+
+    hasDataRows = true;
+    const match = !query || row.children[0].textContent.toLowerCase().includes(query);
+    row.style.display = match ? '' : 'none';
+    if (match) visibleCount++;
   });
+
+  if (!tbody || !hasDataRows) return;
+
+  let emptyRow = document.getElementById('sub-participants-empty-filter-row');
+  if (visibleCount === 0) {
+    if (!emptyRow) {
+      emptyRow = document.createElement('tr');
+      emptyRow.id = 'sub-participants-empty-filter-row';
+      emptyRow.innerHTML = '<td colspan="7" style="text-align:center;padding:30px;color:var(--slate-400);">Tidak ada peserta yang cocok dengan pencarian.</td>';
+      tbody.appendChild(emptyRow);
+    }
+    emptyRow.style.display = '';
+  } else if (emptyRow) {
+    emptyRow.style.display = 'none';
+  }
 }
 
 // ---- QR Absensi ----
