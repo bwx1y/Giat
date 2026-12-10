@@ -7,28 +7,29 @@
               <div class="card-subtitle">Semua riwayat absensi tercatat berdasarkan sesi Sub Event terkait</div>
             </div>
           </div>
-          <form class="toolbar" onsubmit="filterAbsensiList(); return false;">
+          <form method="GET" action="/absensi" class="toolbar">
             <div class="search-group search-group-flex">
               <div class="search-wrap">
                 <i class="fa-solid fa-magnifying-glass"></i>
-                <input type="text" id="absensi-search" placeholder="Cari anggota, event, atau sub event…"
-                  oninput="filterAbsensiList()" />
+                <input type="text" name="search" id="absensi-search" placeholder="Cari nama anggota…" value="<?= htmlspecialchars($_absiSearch ?? '', ENT_QUOTES, 'UTF-8') ?>" />
               </div>
               <button type="submit" class="btn btn-blue btn-search">Cari</button>
             </div>
             <div class="absensi-filter-row">
-              <select class="filter-select" id="absensi-filter-event" onchange="filterAbsensiList()">
+              <select name="event" class="filter-select" id="absensi-filter-event" onchange="this.form.submit()">
                 <option value="">Semua Event Utama</option>
                 <?php foreach ($eventList as $event): ?>
-                  <option value="<?= htmlspecialchars((string) $event['id'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($event['title'], ENT_QUOTES, 'UTF-8') ?></option>
+                  <option value="<?= htmlspecialchars((string) $event['id'], ENT_QUOTES, 'UTF-8') ?>" <?= ((string) ($event['id'] ?? '') === (string) ($_absiEvent ?? '')) ? 'selected' : '' ?>><?= htmlspecialchars($event['title'], ENT_QUOTES, 'UTF-8') ?></option>
                 <?php endforeach; ?>
               </select>
-              <select class="filter-select" id="absensi-filter-status" onchange="filterAbsensiList()">
+              <select name="status" class="filter-select" id="absensi-filter-status" onchange="this.form.submit()">
                 <option value="">Semua Status</option>
-                <option value="Hadir">Hadir (+3)</option>
-                <option value="Tidak Hadir">Tidak Hadir (-1)</option>
+                <option value="1" <?= (($_absiStatus ?? '') === '1') ? 'selected' : '' ?>>Hadir (+3)</option>
+                <option value="0" <?= (($_absiStatus ?? '') === '0') ? 'selected' : '' ?>>Tidak Hadir (-1)</option>
               </select>
-              <button type="button" class="btn btn-outline btn-sm" id="absensi-reset-btn" style="display:none;" onclick="resetAbsensiFilters()">Reset</button>
+              <?php if (!empty($_absiSearch) || !empty($_absiEvent) || ($_absiStatus ?? '') !== ''): ?>
+                <a href="/absensi" class="btn btn-outline btn-sm">Reset</a>
+              <?php endif; ?>
             </div>
           </form>
                     <div class="table-wrap">
@@ -50,8 +51,10 @@
               </tbody>
             </table>
           </div>
+          <div id="absensi-pagination"></div>
         </div>
       </div>
 <script>
   window.dbAttendance = <?= json_encode($result) ?>;
+  window.dbAttendancePagination = <?= json_encode($absensiPagination ?? ['page' => 1, 'size' => 15, 'total' => count($result ?? []), 'totalPages' => 1]) ?>;
 </script>

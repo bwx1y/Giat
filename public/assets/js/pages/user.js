@@ -42,10 +42,12 @@ function renderUserDashboard() {
 
   const events = new Map();
   joinedEvents.forEach(ev => {
-    const eventId = String(ev.id);
+    const rawEvId = resolveEventId(ev);
+    if (rawEvId === null) return;
+    const eventId = String(rawEvId);
     if (!events.has(eventId)) {
       events.set(eventId, {
-        id: Number(ev.id),
+        id: Number(rawEvId),
         name: ev.title || '',
         startDate: ev.start_date || '',
         endDate: ev.end_date || '',
@@ -770,6 +772,9 @@ function renderUserHistory() {
   const userItems = Array.isArray(window.dbUserHistory) ? window.dbUserHistory : [];
   if (userItems.length === 0) {
     tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--slate-400);">Belum ada riwayat kehadiran.</td></tr>';
+    if (typeof renderPagination === 'function' && window.dbUserHistoryPagination) {
+      renderPagination('user-history-pagination', window.dbUserHistoryPagination);
+    }
     return;
   }
 
@@ -786,4 +791,8 @@ function renderUserHistory() {
     `;
     tbody.appendChild(tr);
   });
+
+  if (typeof renderPagination === 'function' && window.dbUserHistoryPagination) {
+    renderPagination('user-history-pagination', window.dbUserHistoryPagination);
+  }
 }

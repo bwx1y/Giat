@@ -2263,10 +2263,12 @@ input:focus, select:focus, textarea:focus {
 
 .card-body-between {
   display: flex !important;
+  flex-direction: row !important;
   align-items: center !important;
   justify-content: space-between !important;
   flex-wrap: wrap !important;
   gap: 16px !important;
+  text-align: left !important;
 }
 
 .session-tag {
@@ -2491,4 +2493,85 @@ input:focus, select:focus, textarea:focus {
   .otp-boxes {
     gap: 8px;
   }
+}
+
+/* ==============================
+   Pagination Bar
+   ============================== */
+
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 22px;
+  border-top: 1px solid var(--slate-100);
+  background: var(--white);
+}
+
+.pagination-info {
+  font-size: 13px;
+  color: var(--slate-500, #64748b);
+}
+
+.pagination-info strong {
+  color: var(--navy);
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.page-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--slate-200);
+  background: var(--white);
+  color: var(--navy-600);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.pagination-controls a.page-btn {
+  color: var(--navy-600) !important;
+}
+
+.pagination-controls a.page-btn:hover:not(.disabled):not(.active) {
+  color: var(--blue-600) !important;
+}
+
+.page-btn:hover:not(.disabled):not(.active) {
+  border-color: var(--blue-400);
+  color: var(--blue-600);
+  background: var(--blue-50);
+}
+
+.page-btn.active {
+  background: var(--blue-600);
+  border-color: var(--blue-600);
+  color: #fff;
+}
+
+.page-btn.disabled {
+  opacity: .45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.page-ellipsis {
+  padding: 0 4px;
+  color: var(--slate-400);
+  font-size: 13px;
 }

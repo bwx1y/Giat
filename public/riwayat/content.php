@@ -25,8 +25,10 @@
               </tbody>
             </table>
           </div>
+          <div id="user-history-pagination"></div>
         </div>
       </div>
 <script>
   window.dbUserHistory = <?= json_encode($userHistoryData) ?>;
+  window.dbUserHistoryPagination = <?= json_encode($userHistoryPagination ?? ['page' => 1, 'size' => 10, 'total' => count($userHistoryData ?? []), 'totalPages' => 1]) ?>;
 </script>

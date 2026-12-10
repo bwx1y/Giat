@@ -26,6 +26,9 @@ function renderAbsensiList() {
 
   if (attendanceRows.length === 0) {
     tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:30px;color:var(--slate-400);">Tidak ada data absensi.</td></tr>';
+    if (typeof renderPagination === 'function' && window.dbAttendancePagination) {
+      renderPagination('absensi-pagination', window.dbAttendancePagination);
+    }
     return;
   }
 
@@ -55,7 +58,9 @@ function renderAbsensiList() {
     tbody.appendChild(tr);
   });
 
-  filterAbsensiList();
+  if (typeof renderPagination === 'function' && window.dbAttendancePagination) {
+    renderPagination('absensi-pagination', window.dbAttendancePagination);
+  }
 }
 
 function filterAbsensiList() {

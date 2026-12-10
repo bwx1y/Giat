@@ -11,6 +11,95 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function resolveEventId(obj) {
+  return obj ? (obj.id ?? obj.event_id ?? null) : null;
+}
+
+function resolveMeetingId(obj) {
+  return obj ? (obj.id ?? obj.meeting_id ?? null) : null;
+}
+
+function resolveUserId(obj) {
+  return obj ? (obj.id ?? obj.user_id ?? null) : null;
+}
+
+function buildPaginationUrl(targetPage, extraParams = {}) {
+  const url = new URL(window.location.href);
+  url.searchParams.set('page', String(targetPage));
+  Object.entries(extraParams || {}).forEach(([key, val]) => {
+    if (val === undefined || val === null || val === '') {
+      url.searchParams.delete(key);
+    } else {
+      url.searchParams.set(key, String(val));
+    }
+  });
+  return url.pathname + url.search + url.hash;
+}
+
+function renderPagination(containerId, meta, extraParams = {}) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const page = Math.max(1, Number(meta?.page) || 1);
+  const size = Math.max(1, Number(meta?.size) || 10);
+  const total = Math.max(0, Number(meta?.total) || 0);
+  const totalPages = Math.max(1, Number(meta?.totalPages) || Math.ceil(total / size) || 1);
+
+  if (total === 0) {
+    container.innerHTML = '';
+    return;
+  }
+
+  const startItem = (page - 1) * size + 1;
+  const endItem = Math.min(total, page * size);
+
+  const pages = [];
+  if (totalPages <= 7) {
+    for (let i = 1; i <= totalPages; i++) pages.push(i);
+  } else {
+    pages.push(1);
+    if (page > 3) pages.push('...');
+    const start = Math.max(2, page - 1);
+    const end = Math.min(totalPages - 1, page + 1);
+    for (let i = start; i <= end; i++) pages.push(i);
+    if (page < totalPages - 2) pages.push('...');
+    pages.push(totalPages);
+  }
+
+  const prevHtml = page > 1
+    ? `<a class="page-btn" href="${escapeHtml(buildPaginationUrl(page - 1, extraParams))}" aria-label="Halaman sebelumnya"><i class="fa-solid fa-chevron-left"></i></a>`
+    : `<span class="page-btn disabled" aria-disabled="true"><i class="fa-solid fa-chevron-left"></i></span>`;
+
+  const nextHtml = page < totalPages
+    ? `<a class="page-btn" href="${escapeHtml(buildPaginationUrl(page + 1, extraParams))}" aria-label="Halaman berikutnya"><i class="fa-solid fa-chevron-right"></i></a>`
+    : `<span class="page-btn disabled" aria-disabled="true"><i class="fa-solid fa-chevron-right"></i></span>`;
+
+  const pageButtonsHtml = pages.map(p => {
+    if (p === '...') {
+      return '<span class="page-ellipsis">…</span>';
+    }
+    if (p === page) {
+      return `<span class="page-btn active" aria-current="page">${p}</span>`;
+    }
+    return `<a class="page-btn" href="${escapeHtml(buildPaginationUrl(p, extraParams))}">${p}</a>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="pagination-bar">
+      <div class="pagination-info">
+        Menampilkan <strong>${startItem}–${endItem}</strong> dari <strong>${total}</strong> data
+      </div>
+      ${totalPages > 1 ? `
+        <div class="pagination-controls" role="navigation" aria-label="Navigasi halaman">
+          ${prevHtml}
+          ${pageButtonsHtml}
+          ${nextHtml}
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
 function formatDateId(dateStr) {
   const parts = String(dateStr || '').split('-');
   if (parts.length === 3) {
@@ -69,15 +158,6 @@ function getScheduleBadgeClass(status, inProgressClass = 'badge-blue', doneClass
   if (raw === 'in progress' || raw === 'active') return inProgressClass;
   if (raw === 'cancelled') return 'badge-red';
   return 'badge-amber';
-}
-
-function escapeHtmlText(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 function _calendarDayDiff(fromDate, toDate) {
@@ -260,12 +340,12 @@ function renderNearestEventCard(containerId, events, options = {}) {
   }
 
   const locationHtml = (nearest.location && nearest.location !== '-')
-    ? `<span><i class="fa-solid fa-location-dot"></i> ${escapeHtmlText(nearest.location)}</span>`
+    ? `<span><i class="fa-solid fa-location-dot"></i> ${escapeHtml(nearest.location)}</span>`
     : '';
 
   let subMetaHtml = '';
   if (nearest.nearestSubTitle) {
-    subMetaHtml = `<span><i class="fa-solid fa-sitemap"></i> Sub Event Terdekat: <strong>${escapeHtmlText(nearest.nearestSubTitle)}</strong>${nearest.nearestSubDate ? ` (${escapeHtmlText(nearest.nearestSubDate)})` : ''}</span>`;
+    subMetaHtml = `<span><i class="fa-solid fa-sitemap"></i> Sub Event Terdekat: <strong>${escapeHtml(nearest.nearestSubTitle)}</strong>${nearest.nearestSubDate ? ` (${escapeHtml(nearest.nearestSubDate)})` : ''}</span>`;
   } else if (nearest.subEventCount !== null) {
     subMetaHtml = `<span><i class="fa-solid fa-sitemap"></i> ${nearest.subEventCount} Sub Event</span>`;
   }
@@ -310,15 +390,15 @@ function renderNearestEventCard(containerId, events, options = {}) {
         <div>
           <div class="session-tag">
             ${indicatorHtml}
-            <span>Event Terdekat · ${escapeHtmlText(nearest.relativeLabel)}</span>
+            <span>Event Terdekat · ${escapeHtml(nearest.relativeLabel)}</span>
           </div>
           <div class="session-title">
-            ${escapeHtmlText(nearest.title)}
-            <span class="badge ${statusBadgeCls}" style="margin-left:8px;vertical-align:middle;">${escapeHtmlText(nearest.status)}</span>
+            ${escapeHtml(nearest.title)}
+            <span class="badge ${statusBadgeCls}" style="margin-left:8px;vertical-align:middle;">${escapeHtml(nearest.status)}</span>
             ${roleBadgeHtml}
           </div>
           <div class="session-meta">
-            <span><i class="fa-regular fa-calendar"></i> ${escapeHtmlText(dateRangeText)}</span>
+            <span><i class="fa-regular fa-calendar"></i> ${escapeHtml(dateRangeText)}</span>
             ${locationHtml}
             ${subMetaHtml}
           </div>

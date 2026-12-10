@@ -13,17 +13,23 @@ $filter = [
         'query' => 'user_id = :user_id',
         'value' => $currentUser['id'],
     ],
-    [
-        'key' => 'start_date',
-        'query' => '(:start_date IS NULL OR raw_date >= :start_date::timestamp)',
-        'value' => $startDate,
-    ],
-    [
-        'key' => 'end_date',
-        'query' => '(:end_date IS NULL OR raw_date <= :end_date::timestamp)',
-        'value' => $endDate,
-    ],
 ];
+
+if ($startDate !== null) {
+    $filter[] = [
+        'key' => 'start_date',
+        'query' => 'raw_date >= CAST(:start_date AS timestamp)',
+        'value' => $startDate,
+    ];
+}
+
+if ($endDate !== null) {
+    $filter[] = [
+        'key' => 'end_date',
+        'query' => 'raw_date <= CAST(:end_date AS timestamp)',
+        'value' => $endDate,
+    ];
+}
 
 $stmt = queryBuilder(
     'vw_user_attendance_history',
@@ -31,4 +37,4 @@ $stmt = queryBuilder(
     size: $size,
     page: $page,
 );
-$result = $stmt->fetch();
+$result = $stmt->fetchAll();
