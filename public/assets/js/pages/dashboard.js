@@ -19,15 +19,8 @@ function renderDashboardStats() {
     document.getElementById('stat-total-subevents').textContent = totalSubs;
   }
 
-  const nearestSource = (db && Array.isArray(db.allEvents))
-    ? db.allEvents
-    : (db && Array.isArray(db.events) ? db.events : eventsData);
-  const nearestAdminEvent = renderNearestEventCard('superadmin-nearest-event-container', nearestSource, {
-    mode: 'manage',
-  });
-
   _renderLeaderboard(db);
-  _renderDashboardEventsTable(db, nearestAdminEvent ? nearestAdminEvent.id : null);
+  _renderDashboardEventsTable(db);
 }
 
 function _renderLeaderboard(db) {
@@ -62,14 +55,14 @@ function _leaderboardRow(idx, name, meta, point) {
   return row;
 }
 
-function _renderDashboardEventsTable(db, nearestEventId = null) {
+function _renderDashboardEventsTable(db) {
   const tbody = document.getElementById('dashboard-events-tbody');
   tbody.innerHTML = '';
 
   let eventList = eventsData;
   if (db && Array.isArray(db.events)) {
     eventList = db.events.map(ev => ({
-      id: ev.id,
+      id: resolveEventId(ev),
       name: ev.title,
       dateRange: (ev.start_date && ev.end_date)
         ? (formatDateId(ev.start_date.split(' ')[0]) + ' s/d ' + formatDateId(ev.end_date.split(' ')[0]))
@@ -87,10 +80,6 @@ function _renderDashboardEventsTable(db, nearestEventId = null) {
 
   eventList.forEach(ev => {
     const badgeCls = getScheduleBadgeClass(ev.status, 'badge-blue', 'badge-gray');
-    const isNearest = nearestEventId !== null && String(ev.id) === String(nearestEventId);
-    const nearestBadgeHtml = isNearest
-      ? ' <span class="badge badge-blue" style="margin-left:6px;"><i class="fa-solid fa-bolt"></i> Terdekat</span>'
-      : '';
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><strong>${escapeHtml(ev.name)}</strong></td>

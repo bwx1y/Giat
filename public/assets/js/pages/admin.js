@@ -12,7 +12,8 @@ function renderAdminDashboard() {
   let list = eventsData;
   if (Array.isArray(window.dbAdminEvents)) {
     list = window.dbAdminEvents.map(ev => {
-      const match = eventsData.find(e => e.id === ev.id || e.name === ev.title);
+      const evId = resolveEventId(ev);
+      const match = eventsData.find(e => e.id === evId || e.name === ev.title);
       const rawSubs = (Array.isArray(ev.subEvents) && ev.subEvents.length > 0)
         ? ev.subEvents
         : (match && Array.isArray(match.subEvents) ? match.subEvents : (ev.subEvents || []));
@@ -26,7 +27,7 @@ function renderAdminDashboard() {
         const timeStr = s.time || (startT && endT ? `${startT} - ${endT}` : (startT || '-'));
 
         return {
-          id: s.id,
+          id: resolveMeetingId(s),
           name: s.name || s.title || 'Sub Event',
           date: dateStr,
           time: timeStr,
@@ -39,7 +40,7 @@ function renderAdminDashboard() {
       });
 
       return {
-        id: ev.id,
+        id: evId,
         name: ev.title || ev.name,
         desc: ev.description || ev.desc || '',
         status: computeScheduleStatus(ev.start_date, ev.end_date, ev.status, true),
@@ -106,7 +107,8 @@ function renderAdminDashboard() {
           <div class="managed-parent-title">
             <i class="fa-solid fa-layer-group" style="color:var(--blue-600)"></i>
             <span>${escapeHtml(ev.name)}</span>
-            <span class="badge badge-blue" style="font-size:11px;">${escapeHtml(ev.status)}</span>
+            <span class="badge ${getScheduleBadgeClass(ev.status, 'badge-blue', 'badge-gray')}" style="font-size:11px;">${escapeHtml(ev.status)}</span>
+            ${nearestBadgeHtml}
           </div>
           <div style="font-size:12.5px;color:var(--slate-400);margin-top:2px;">
             ${assignedSubs.length} Sub Event

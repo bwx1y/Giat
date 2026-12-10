@@ -75,7 +75,6 @@ $dashboardData = [
         'avgAttendance'  => $dashAvgAttendance,
     ],
     'events'      => $dashEvents,
-    'allEvents'   => array_values($eventsResult ?? []),
     'trend'       => $dashTrend,
     'leaderboard' => $dashLeaderboard,
 ];
@@ -111,8 +110,6 @@ $dashboardData = [
             </div>
           </div>
         </div>
-
-        <div id="superadmin-nearest-event-container"></div>
 
         <div class="dashboard-grid">
 

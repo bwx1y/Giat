@@ -10,43 +10,34 @@ if (has_role('Member')) {
     $memberDashboardStats    = $statch[0] ?? [];
     $memberDashboardProgress = $event ?? [];
 
-    $_hadMemPage   = array_key_exists('page', $_GET);
-    $_prevMemPage  = $_GET['page'] ?? null;
-    $_hadMemSize   = array_key_exists('size', $_GET);
-    $_prevMemSize  = $_GET['size'] ?? null;
-    $_hadMemSearch = array_key_exists('search', $_GET);
-    $_prevMemSearch = $_GET['search'] ?? null;
-    $_hadMemStatus = array_key_exists('status', $_GET);
-    $_prevMemStatus = $_GET['status'] ?? null;
-
-    $_GET['page'] = 1;
-    $_GET['size'] = 200;
-    unset($_GET['search'], $_GET['status']);
-
-    ob_start();
-    require __DIR__ . '/../member/event/index.php';
-    ob_end_clean();
-    $memberJoinedEvents = is_array($result ?? null) ? $result : [];
-
-    if ($_hadMemPage) {
-        $_GET['page'] = $_prevMemPage;
-    } else {
-        unset($_GET['page']);
-    }
-    if ($_hadMemSize) {
-        $_GET['size'] = $_prevMemSize;
-    } else {
-        unset($_GET['size']);
-    }
-    if ($_hadMemSearch) {
-        $_GET['search'] = $_prevMemSearch;
-    } else {
-        unset($_GET['search']);
-    }
-    if ($_hadMemStatus) {
-        $_GET['status'] = $_prevMemStatus;
-    } else {
-        unset($_GET['status']);
+    $_memberUserId = $currentUser['id'] ?? null;
+    if ($_memberUserId !== null) {
+        $_joinedStmt = queryBuilder(
+            table: 'user_events ue',
+            columns: ['ve.*', 'ue.role AS my_role'],
+            filters: [
+                [
+                    'key'   => 'user_id',
+                    'query' => 'ue.user_id = :user_id',
+                    'value' => $_memberUserId,
+                ],
+                [
+                    'key'   => 'active_ue',
+                    'query' => 'ue.deleted_at IS NULL',
+                    'value' => true,
+                ],
+            ],
+            size: 200,
+            page: 1,
+            joins: [
+                [
+                    'type'  => 'INNER',
+                    'table' => 'vw_event ve',
+                    'on'    => 've.id = ue.event_id',
+                ],
+            ],
+        );
+        $memberJoinedEvents = $_joinedStmt->fetchAll(PDO::FETCH_ASSOC);
     }
 }
 
@@ -106,7 +97,7 @@ $memberAttendanceRate = (float) ($memberDashboardStats['tingkat_kehadiran']  ?? 
   <div class="section-header">
     <h2 class="section-title">Daftar Event & Progres Sub Event</h2>
     <div class="d-flex align-items-center gap-2">
-      <form method="POST" action="<?= !empty($isEventAdmin) ? '/dashboard?page_view=user-dashboard' : '/dashboard' ?>">
+      <form method="POST" action="/dashboard">
         <?= csrf_field() ?>
         <button type="submit" class="btn btn-outline btn-sm">Muat Ulang Data</button>
       </form>

@@ -89,21 +89,26 @@ function applyRoleUI(role) {
   const roleBadge = document.getElementById('topbar-role-badge');
   roleBadge.textContent = userInfo[role].role;
 
+  pageTitles.event = (role === 'superadmin') ? 'Manajemen Event Utama' : 'Event Saya';
+
   const btnCreateMain = document.getElementById('btn-create-event-main');
   const btnCreateDash = document.getElementById('btn-create-event-dash');
   if (btnCreateMain) btnCreateMain.style.display = (role === 'superadmin') ? 'inline-flex' : 'none';
   if (btnCreateDash) btnCreateDash.style.display = (role === 'superadmin') ? 'inline-flex' : 'none';
 
-  // Tombol di event detail: superadmin → Tambah Peserta, admin → Tambah Sub Event
+  // Tombol di event detail: superadmin → Tambah Peserta, PIC event ini → Tambah Sub Event
   const btnAddSub = document.getElementById('btn-add-subevent');
   const btnAddMember = document.getElementById('btn-add-member-event');
-  if (btnAddSub) btnAddSub.style.display = (role === 'admin') ? 'inline-flex' : 'none';
+  if (btnAddSub) {
+    btnAddSub.style.display = (role === 'admin' && window.isCurrentEventPic !== false) ? 'inline-flex' : 'none';
+  }
   if (btnAddMember) btnAddMember.style.display = (role === 'superadmin') ? 'inline-flex' : 'none';
 
+  const eventRootLabel = (role === 'superadmin') ? 'Event' : 'Event Saya';
   const subBcRoot = document.getElementById('sub-bc-root');
-  if (subBcRoot) {
-    subBcRoot.textContent = (role === 'admin') ? 'Event Saya' : 'Event';
-  }
+  if (subBcRoot) subBcRoot.textContent = eventRootLabel;
+  const detailBcRoot = document.getElementById('detail-bc-root');
+  if (detailBcRoot) detailBcRoot.textContent = eventRootLabel;
 }
 
 function buildSidebar(role) {

@@ -3,10 +3,10 @@
 // ============================================================
 
 function pageRoute(pageId) {
-  if (pageId === 'user-dashboard' && currentRole === 'admin') {
-    return '/dashboard?page_view=user-dashboard';
+  if (pageId === 'admin-dashboard') {
+    return '/event';
   }
-  if (pageId === 'dashboard' || pageId === 'admin-dashboard' || pageId === 'user-dashboard') {
+  if (pageId === 'dashboard' || pageId === 'user-dashboard') {
     return '/dashboard';
   }
   if (pageId === 'event-detail') {

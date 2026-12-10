@@ -27,13 +27,14 @@ const navConfig = {
     { id: 'statistik', label: 'Statistik', icon: 'fa-solid fa-chart-bar' },
   ],
   admin: [
-    { id: 'admin-dashboard', label: 'Event Saya', icon: 'fa-solid fa-list-check' },
-    { id: 'user-dashboard', label: 'Dashboard Anggota', icon: 'fa-solid fa-gauge-high' },
-    { id: 'user-history', label: 'Riwayat', icon: 'fa-solid fa-clock-rotate-left' },
+    { id: 'user-dashboard', label: 'Dashboard', icon: 'fa-solid fa-gauge-high' },
+    { id: 'event', label: 'Event Saya', icon: 'fa-solid fa-calendar-days' },
     { id: 'absensi', label: 'Rekap Absensi', icon: 'fa-solid fa-clipboard-list' },
+    { id: 'user-history', label: 'Riwayat', icon: 'fa-solid fa-clock-rotate-left' },
   ],
   member: [
     { id: 'user-dashboard', label: 'Dashboard', icon: 'fa-solid fa-gauge-high' },
+    { id: 'event', label: 'Event Saya', icon: 'fa-solid fa-calendar-days' },
     { id: 'user-history', label: 'Riwayat', icon: 'fa-solid fa-clock-rotate-left' },
   ],
 };
@@ -46,7 +47,7 @@ const userInfo = {
 
 const defaultPage = {
   superadmin: 'dashboard',
-  admin: 'admin-dashboard',
+  admin: 'user-dashboard',
   member: 'user-dashboard',
 };
 

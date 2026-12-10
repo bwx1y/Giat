@@ -10,10 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && is_logged_in() && has_role('Member'
             write_log('Gagal refresh mv_user_dashboard_member: ' . $e->getMessage(), 'ERROR');
         }
     }
-    $redirectTarget = (($_GET['page_view'] ?? '') === 'user-dashboard')
-        ? '/dashboard?page_view=user-dashboard'
-        : '/dashboard';
-    header('Location: ' . $redirectTarget, true, 303);
+    header('Location: /dashboard', true, 303);
     exit;
 }
 
@@ -40,8 +37,6 @@ if ($isLoggedIn && ($currentUser['role'] ?? null) !== 'Admin' && isset($currentU
 
 if (has_role('Admin')) {
     $contentFile = __DIR__ . '/content-admin.php';
-} elseif ($isEventAdmin) {
-    $contentFile = __DIR__ . '/content-pic.php';
 } else {
     $contentFile = __DIR__ . '/content-member.php';
 }
