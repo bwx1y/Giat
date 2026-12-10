@@ -84,7 +84,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_user_events_active
 CREATE TABLE IF NOT EXISTS user_meetings
 (
     id                SERIAL PRIMARY KEY,
-    user_id           INT               NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    user_event_id     INT               NOT NULL REFERENCES user_events (id) ON DELETE CASCADE,
     meeting_id        INT               NOT NULL REFERENCES meetings (id) ON DELETE CASCADE,
     attendance_method attendance_method NOT NULL,
     created_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -93,5 +93,5 @@ CREATE TABLE IF NOT EXISTS user_meetings
 
 -- Constraint unik parsial untuk presensi aktif
 CREATE UNIQUE INDEX IF NOT EXISTS idx_user_meetings_active
-    ON user_meetings (user_id, meeting_id)
+    ON user_meetings (user_event_id, meeting_id)
     WHERE deleted_at IS NULL;

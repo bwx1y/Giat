@@ -27,14 +27,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $userId = (int) $validation["user_id"];
 
+    // Presensi bergantung pada baris keanggotaan event, bukan pada user mentah.
+    $ueStmt = $applicationDb->prepare("
+        SELECT ue.id
+        FROM user_events ue
+        JOIN meetings m ON m.id = :meeting_id
+        WHERE ue.user_id = :user_id
+          AND ue.event_id = m.event_id
+          AND ue.deleted_at IS NULL
+        LIMIT 1
+    ");
+    $ueStmt->execute(['meeting_id' => $meetingId, 'user_id' => $userId]);
+    $userEventId = (int) $ueStmt->fetchColumn();
+
+    if ($userEventId <= 0) {
+        header("Location: " . $_SERVER['REQUEST_URI']);
+        exit;
+    }
+
     $checkStmt = $applicationDb->prepare("
         SELECT id 
         FROM user_meetings 
-        WHERE user_id = :user_id 
+        WHERE user_event_id = :user_event_id 
           AND meeting_id = :meeting_id 
           AND deleted_at IS NULL
     ");
-    $checkStmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+    $checkStmt->bindValue(':user_event_id', $userEventId, PDO::PARAM_INT);
     $checkStmt->bindValue(':meeting_id', $meetingId, PDO::PARAM_INT);
     $checkStmt->execute();
     $existingRecord = $checkStmt->fetch(PDO::FETCH_ASSOC);
@@ -50,12 +68,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     } else {
         $insertStmt = $applicationDb->prepare("
-            INSERT INTO user_meetings (user_id, meeting_id, attendance_method) 
-            VALUES (:user_id, :meeting_id, :method)
+            INSERT INTO user_meetings (user_event_id, meeting_id, attendance_method) 
+            VALUES (:user_event_id, :meeting_id, :method)
         ");
-        $insertStmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+        $insertStmt->bindValue(':user_event_id', $userEventId, PDO::PARAM_INT);
         $insertStmt->bindValue(':meeting_id', $meetingId, PDO::PARAM_INT);
-        $insertStmt->bindValue(':method', 'Manual', PDO::PARAM_STR);
+        $insertStmt->bindValue(':method', 'Manually', PDO::PARAM_STR);
         $insertStmt->execute();
     }
 

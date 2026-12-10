@@ -220,10 +220,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $enrollStmt = $applicationDb->prepare(
-        'SELECT 1 FROM user_events WHERE user_id = :user_id AND event_id = :event_id AND deleted_at IS NULL LIMIT 1'
+        'SELECT id FROM user_events WHERE user_id = :user_id AND event_id = :event_id AND deleted_at IS NULL LIMIT 1'
     );
     $enrollStmt->execute(['user_id' => $userId, 'event_id' => $eventId]);
-    if (!$enrollStmt->fetchColumn()) {
+    $userEventId = (int) $enrollStmt->fetchColumn();
+    if ($userEventId <= 0) {
         qr_json(['status' => 'error', 'message' => 'Anda tidak terdaftar pada event ini'], 403);
     }
 
@@ -248,10 +249,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $existingStmt = $applicationDb->prepare("
             SELECT id FROM user_meetings
-            WHERE user_id = :user_id AND meeting_id = :meeting_id AND deleted_at IS NULL
+            WHERE user_event_id = :user_event_id AND meeting_id = :meeting_id AND deleted_at IS NULL
             LIMIT 1
         ");
-        $existingStmt->execute(['user_id' => $userId, 'meeting_id' => $meetingId]);
+        $existingStmt->execute(['user_event_id' => $userEventId, 'meeting_id' => $meetingId]);
         if ($existingStmt->fetchColumn()) {
             @unlink(qr_otp_path($meetingId, $userId));
             qr_json(['status' => 'error', 'message' => 'Anda sudah tercatat presensi pada meeting ini'], 409);
@@ -289,14 +290,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         try {
             $insertStmt = $applicationDb->prepare("
-                INSERT INTO user_meetings (user_id, meeting_id, attendance_method, code)
-                VALUES (:user_id, :meeting_id, 'Qr', :code)
+                INSERT INTO user_meetings (user_event_id, meeting_id, attendance_method, code)
+                VALUES (:user_event_id, :meeting_id, 'Qr', :code)
                 RETURNING id
             ");
             $insertStmt->execute([
-                'user_id'    => $userId,
-                'meeting_id' => $meetingId,
-                'code'       => $pin,
+                'user_event_id' => $userEventId,
+                'meeting_id'    => $meetingId,
+                'code'          => $pin,
             ]);
             $attendanceId = (int) $insertStmt->fetchColumn();
         } catch (PDOException $e) {
@@ -306,8 +307,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             write_log('Gagal menyimpan presensi QR: ' . $e->getMessage(), 'ERROR', [
-                'user_id'    => $userId,
-                'meeting_id' => $meetingId,
+                'user_id'       => $userId,
+                'user_event_id' => $userEventId,
+                'meeting_id'    => $meetingId,
             ]);
             qr_json(['status' => 'error', 'message' => 'Gagal menyimpan presensi'], 500);
         }
@@ -389,10 +391,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $existingStmt = $applicationDb->prepare("
         SELECT id FROM user_meetings
-        WHERE user_id = :user_id AND meeting_id = :meeting_id AND deleted_at IS NULL
+        WHERE user_event_id = :user_event_id AND meeting_id = :meeting_id AND deleted_at IS NULL
         LIMIT 1
     ");
-    $existingStmt->execute(['user_id' => $userId, 'meeting_id' => $meetingId]);
+    $existingStmt->execute(['user_event_id' => $userEventId, 'meeting_id' => $meetingId]);
     if ($existingStmt->fetchColumn()) {
         $reject();
         qr_json(['status' => 'error', 'message' => 'Anda sudah tercatat presensi pada meeting ini'], 409);
