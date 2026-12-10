@@ -185,7 +185,7 @@ if (!$_isSuperAdmin && $_currentUserId !== null) {
 }
 
 $_isAdminBiasa = !$_isSuperAdmin && (
-    ($memberEventRole['role'] ?? null) === 'Admin' || $_isEventAdminLocal
+    ($memberEventRole['role'] ?? null) === 'Admin'
 );
 
 $_GET['id'] = (string) $_detailEventId;
@@ -201,10 +201,30 @@ if (empty($_dbEventDetail)) {
 $_dbEventMemberCandidates = [];
 if ($canManageEventMembers) {
     require __DIR__ . '/../../admin/event/[id]/member/create/index.php';
-    $_dbEventMemberCandidates = $userList ?? [];
+    global $applicationDb;
+    $_adminIdsStmt = $applicationDb->query("SELECT id FROM users WHERE role = 'Admin'");
+    $_adminIdMap   = array_flip($_adminIdsStmt->fetchAll(PDO::FETCH_COLUMN));
+    $_dbEventMemberCandidates = array_values(array_filter(
+        $userList ?? [],
+        static fn (array $u): bool => !isset($_adminIdMap[$u['id'] ?? $u['user_id'] ?? null])
+            && strcasecmp((string) ($u['role'] ?? ''), 'Admin') !== 0
+    ));
 }
 
+require_once __DIR__ . '/../../components/pagination-helper.php';
+
+$_subPage = max(1, (int) ($_GET['page'] ?? 1));
+$_subSize = min(max((int) ($_GET['size'] ?? 10), 1), 100);
+
 global $applicationDb;
+$_mtCountStmt = $applicationDb->prepare(
+    'SELECT COUNT(*) FROM meetings WHERE event_id = :event_id AND deleted_at IS NULL'
+);
+$_mtCountStmt->execute([':event_id' => $_detailEventId]);
+$_mtTotalCount = (int) $_mtCountStmt->fetchColumn();
+$_eventMeetingsPagination = build_pagination_meta($_subPage, $_subSize, $_mtTotalCount);
+$_mtOffset = ($_eventMeetingsPagination['page'] - 1) * $_eventMeetingsPagination['size'];
+
 $_mtStmt = $applicationDb->prepare(
     'SELECT m.id, m.title, m.location, m.start_date, m.end_date, m.status,
             COALESCE(s.total_peserta, 0)        AS total_peserta,
@@ -214,9 +234,12 @@ $_mtStmt = $applicationDb->prepare(
      FROM meetings m
      LEFT JOIN vw_meeting_stats s ON s.meeting_id = m.id
      WHERE m.event_id = :event_id AND m.deleted_at IS NULL
-     ORDER BY m.start_date ASC, m.id ASC'
+     ORDER BY m.start_date ASC, m.id ASC
+     LIMIT :limit OFFSET :offset'
 );
 $_mtStmt->bindValue(':event_id', $_detailEventId, PDO::PARAM_INT);
+$_mtStmt->bindValue(':limit', $_eventMeetingsPagination['size'], PDO::PARAM_INT);
+$_mtStmt->bindValue(':offset', $_mtOffset, PDO::PARAM_INT);
 $_mtStmt->execute();
 $_dbEventMeetings = $_mtStmt->fetchAll(PDO::FETCH_ASSOC);
 

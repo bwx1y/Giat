@@ -44,37 +44,21 @@ if (typeof window !== 'undefined' && window.currentUser) {
       });
     });
 
-    // Event create form (iframe submission)
+    // Event create form
     const createEventForm = document.querySelector('#modal-add-event form');
-    const createEventFrame = document.getElementById('event-create-result-frame');
-    if (createEventForm && createEventFrame) {
-      createEventFrame.addEventListener('load', function () {
-        if (createEventForm.dataset.submitted === 'true') {
-          createEventForm.dataset.submitted = 'false';
-          closeModal('modal-add-event');
-          showToast('Event berhasil dibuat.', 'success');
-          setTimeout(() => window.location.reload(), 2000);
-        }
-      });
-      createEventForm.addEventListener('submit', function () {
-        createEventForm.dataset.submitted = 'true';
+    if (createEventForm) {
+      createEventForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        submitEventForm(createEventForm, 'modal-add-event', 'create');
       });
     }
 
-    // Event edit form (iframe submission)
+    // Event edit form
     const editEventForm = document.getElementById('form-edit-event');
-    const editEventFrame = document.getElementById('event-edit-result-frame');
-    if (editEventForm && editEventFrame) {
-      editEventFrame.addEventListener('load', function () {
-        if (editEventForm.dataset.submitted === 'true') {
-          editEventForm.dataset.submitted = 'false';
-          closeModal('modal-edit-event');
-          showToast('Event berhasil diperbarui.', 'success');
-          setTimeout(() => window.location.reload(), 2000);
-        }
-      });
-      editEventForm.addEventListener('submit', function () {
-        editEventForm.dataset.submitted = 'true';
+    if (editEventForm) {
+      editEventForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        submitEventForm(editEventForm, 'modal-edit-event', 'update');
       });
     }
 

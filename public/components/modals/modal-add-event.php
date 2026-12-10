@@ -7,7 +7,7 @@
       <h3>Buat Event Utama Baru</h3>
       <button class="modal-close" onclick="closeModal('modal-add-event')">&times;</button>
     </div>
-    <form method="POST" action="/admin/event/create/handler" target="event-create-result-frame">
+    <form method="POST" action="/admin/event/create/handler">
       <?= csrf_field() ?>
       <div class="modal-body">
         <div class="field-group">
@@ -41,7 +41,6 @@
     </form>
   </div>
 </div>
-<iframe name="event-create-result-frame" id="event-create-result-frame" title="Hasil buat event" hidden></iframe>
 
 <script>
   document.addEventListener("DOMContentLoaded", function() {

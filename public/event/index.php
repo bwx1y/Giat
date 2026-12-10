@@ -1,46 +1,118 @@
 <?php
 
 require_login();
+require_once __DIR__ . '/../components/schedule-status-helper.php';
+require_once __DIR__ . '/../components/pagination-helper.php';
 
 $eventSearch = $_GET['search'] ?? '';
 $eventStatus = $_GET['status'] ?? '';
 
-$_GET['page'] = max(1, (int) ($_GET['page'] ?? 1));
-$_GET['size'] = min(max((int) ($_GET['size'] ?? 50), 1), 100);
+$eventPage = max(1, (int) ($_GET['page'] ?? 1));
+$eventSize = min(max((int) ($_GET['size'] ?? 12), 1), 100);
+$hasFilter = ($eventSearch !== '' || $eventStatus !== '');
+
+$_GET['page'] = $hasFilter ? 1 : $eventPage;
+$_GET['size'] = $hasFilter ? 200 : $eventSize;
+
+global $applicationDb;
+$totalEventCount = 0;
 
 if (has_role('Admin')) {
+    unset($_GET['search'], $_GET['status']);
     require __DIR__ . '/../admin/event/index.php';
-    $eventsDataList = $result;
+    if ($eventSearch !== '') {
+        $_GET['search'] = $eventSearch;
+    }
+    if ($eventStatus !== '') {
+        $_GET['status'] = $eventStatus;
+    }
+    $rawEventsList = $result ?? [];
+    if (!$hasFilter) {
+        $totalEventCount = (int) $applicationDb->query('SELECT COUNT(*) FROM vw_event')->fetchColumn();
+    }
 } else {
     $currentUserId = current_user()['id'] ?? null;
     if ($currentUserId === null) {
-        $eventsDataList = [];
+        $rawEventsList = [];
     } else {
-        $filter = [
-            [
-                'key' => 'search',
-                'query' => 'title LIKE :search',
-                'value' => $eventSearch !== '' ? "$eventSearch%" : null,
-            ],
-            [
-                'key' => 'status',
-                'query' => 'title = :status',
-                'value' => $eventStatus !== '' ? $eventStatus : null,
-            ],
-            [
-                'key' => 'user_id',
-                'query' => 'EXISTS (SELECT 1 FROM user_events ue WHERE ue.event_id = vw_event.id AND ue.user_id = :user_id AND ue.deleted_at IS NULL)',
-                'value' => $currentUserId,
-            ],
-        ];
         $stmt = queryBuilder(
-            table: 'vw_event',
-            filters: $filter,
+            table: 'user_events ue',
+            columns: [
+                've.*',
+                'ue.role AS my_role',
+            ],
+            filters: [
+                [
+                    'key'   => 'user_id',
+                    'query' => 'ue.user_id = :user_id',
+                    'value' => $currentUserId,
+                ],
+                [
+                    'key'   => 'active_ue',
+                    'query' => 'ue.deleted_at IS NULL',
+                    'value' => true,
+                ],
+            ],
             size: $_GET['size'],
             page: $_GET['page'],
+            joins: [
+                [
+                    'type'  => 'INNER',
+                    'table' => 'vw_event ve',
+                    'on'    => 've.id = ue.event_id',
+                ],
+            ],
         );
-        $eventsDataList = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $rawEventsList = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        if (!$hasFilter) {
+            $cntStmt = $applicationDb->prepare(
+                'SELECT COUNT(*)
+                 FROM user_events ue
+                 INNER JOIN vw_event ve ON ve.id = ue.event_id
+                 WHERE ue.user_id = :user_id AND ue.deleted_at IS NULL'
+            );
+            $cntStmt->execute(['user_id' => $currentUserId]);
+            $totalEventCount = (int) $cntStmt->fetchColumn();
+        }
     }
+}
+
+$filteredEventsList = array_values(array_filter(
+    $rawEventsList,
+    static function (array $ev) use ($eventSearch, $eventStatus): bool {
+        if (!matches_fe_search(
+            $eventSearch,
+            $ev['title'] ?? null,
+            $ev['description'] ?? null,
+            $ev['location'] ?? null
+        )) {
+            return false;
+        }
+        if ($eventStatus === '') {
+            return true;
+        }
+        $computed = compute_schedule_status(
+            $ev['start_date'] ?? null,
+            $ev['end_date'] ?? null,
+            $ev['status'] ?? 'Not started',
+            true
+        );
+        return strcasecmp($computed, $eventStatus) === 0;
+    }
+));
+
+if ($hasFilter) {
+    $totalEventCount = count($filteredEventsList);
+    $eventPagination = build_pagination_meta($eventPage, $eventSize, $totalEventCount);
+    $eventsDataList  = array_slice(
+        $filteredEventsList,
+        ($eventPagination['page'] - 1) * $eventPagination['size'],
+        $eventPagination['size']
+    );
+} else {
+    $eventPagination = build_pagination_meta($eventPage, $eventSize, $totalEventCount);
+    $eventsDataList  = $filteredEventsList;
 }
 
 $contentFile = __DIR__ . '/content.php';

@@ -141,7 +141,11 @@ function openAddEventMemberModal(eventId) {
 
     let candidates = Array.isArray(window.dbEventMemberCandidates) ? window.dbEventMemberCandidates : [];
     if (candidates.length === 0 && typeof members !== 'undefined' && Array.isArray(members)) {
-      candidates = members.map(m => ({ id: m.id, full_name: m.name }));
+      candidates = members
+        .filter(m => String(m.role || '').toLowerCase() !== 'admin')
+        .map(m => ({ id: resolveUserId(m), full_name: m.name, role: m.role }));
+    } else {
+      candidates = candidates.filter(u => String(u.role || '').toLowerCase() !== 'admin');
     }
 
     if (candidates.length === 0) {
@@ -201,10 +205,10 @@ function renderEventDetail(eventId) {
   let ev = null;
   let subEventRows = null;
 
-  if (window.dbEventDetail && Number(window.dbEventDetail.id) === Number(eventId)) {
+  if (window.dbEventDetail && Number(resolveEventId(window.dbEventDetail)) === Number(eventId)) {
     const d = window.dbEventDetail;
     ev = {
-      id:           Number(d.id),
+      id:           Number(resolveEventId(d)),
       name:         d.title || '',
       desc:         d.description || 'Tidak ada deskripsi kegiatan.',
       dateRange:    (d.start_date && d.end_date)
@@ -246,7 +250,9 @@ function renderEventDetail(eventId) {
   document.getElementById('detail-hero-sub-count').textContent = subEventRows !== null ? subEventRows.length : ev.subCount;
 
   const btnAddSub = document.getElementById('btn-add-subevent');
-  if (btnAddSub) btnAddSub.style.display = (currentRole === 'admin') ? 'inline-flex' : 'none';
+  if (btnAddSub) {
+    btnAddSub.style.display = (currentRole === 'admin' && Boolean(window.isCurrentEventPic)) ? 'inline-flex' : 'none';
+  }
 
   const btnAddMember = document.getElementById('btn-add-member-event');
   if (btnAddMember) btnAddMember.style.display = (currentRole === 'superadmin') ? 'inline-flex' : 'none';
@@ -257,11 +263,18 @@ function renderEventDetail(eventId) {
   // ── Render dari data DB ──
   if (subEventRows !== null) {
     if (subEventRows.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--slate-400);">Belum ada Sub Event. Silakan klik tombol "+ Tambah Sub Event".</td></tr>`;
+      const emptyMsg = (currentRole === 'admin' && Boolean(window.isCurrentEventPic))
+        ? 'Belum ada Sub Event. Silakan klik tombol "+ Tambah Sub Event".'
+        : 'Belum ada Sub Event yang dijadwalkan pada event ini.';
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--slate-400);">${emptyMsg}</td></tr>`;
+      if (typeof renderPagination === 'function' && window.dbEventMeetingsPagination) {
+        renderPagination('event-subevents-pagination', window.dbEventMeetingsPagination);
+      }
       return;
     }
 
     subEventRows.forEach(sub => {
+      const subId = resolveMeetingId(sub);
       const total = parseInt(sub.total_peserta) || 0;
       const hadir = parseInt(sub.hadir) || 0;
       const pct   = parseInt(sub.persentase_kehadiran) || (total > 0 ? Math.round((hadir / total) * 100) : 0);
@@ -274,7 +287,7 @@ function renderEventDetail(eventId) {
                          ? (sub.start_date.split(' ')[1]?.slice(0, 5) || '-') + ' – ' + (sub.end_date.split(' ')[1]?.slice(0, 5) || '-')
                          : '-';
       const locStr   = sub.location || '-';
-      const canManage = currentRole === 'admin' || currentRole === 'superadmin';
+      const canManage = currentRole === 'superadmin' || Boolean(window.canManageEventMembers);
 
       const tr = document.createElement('tr');
       tr.innerHTML = `
@@ -295,18 +308,22 @@ function renderEventDetail(eventId) {
         <td><span class="badge ${badgeCls}">${escapeHtml(statusLabel)}</span></td>
         <td>
           <div class="actions-cell">
-            <button class="btn btn-outline btn-sm" onclick="openSubEventDetail(${ev.id}, ${sub.id})">
-              <i class="fa-solid fa-clipboard-check"></i> Kelola Absensi
+            <button class="btn btn-outline btn-sm" onclick="openSubEventDetail(${ev.id}, ${subId})">
+              <i class="fa-solid ${canManage ? 'fa-clipboard-check' : 'fa-eye'}"></i> ${canManage ? 'Kelola Absensi' : 'Lihat Detail'}
             </button>
             ${canManage ? `
-              <button class="action-link" onclick="editSubEventPrompt(${ev.id}, ${sub.id})">Edit</button>
-              <button class="action-link danger" onclick="deleteSubEvent(${ev.id}, ${sub.id})">Hapus</button>
+              <button class="action-link" onclick="editSubEventPrompt(${ev.id}, ${subId})">Edit</button>
+              <button class="action-link danger" onclick="deleteSubEvent(${ev.id}, ${subId})">Hapus</button>
             ` : ''}
           </div>
         </td>
       `;
       tbody.appendChild(tr);
     });
+
+    if (typeof renderPagination === 'function' && window.dbEventMeetingsPagination) {
+      renderPagination('event-subevents-pagination', window.dbEventMeetingsPagination);
+    }
     return;
   }
 
@@ -368,8 +385,8 @@ function openAddSubEventModal(targetEventId) {
 
   if (targetEventId) {
     currentActiveEventId = parseInt(targetEventId, 10);
-  } else if (window.dbEventDetail && window.dbEventDetail.id) {
-    currentActiveEventId = parseInt(window.dbEventDetail.id, 10);
+  } else if (window.dbEventDetail && resolveEventId(window.dbEventDetail)) {
+    currentActiveEventId = parseInt(resolveEventId(window.dbEventDetail), 10);
   } else if (!currentActiveEventId && eventsData.length > 0) {
     currentActiveEventId = eventsData[0].id;
   }
@@ -440,7 +457,7 @@ function editSubEventPrompt(evId, subId) {
   }
 
   const dbSub = Array.isArray(window.dbEventMeetings)
-    ? window.dbEventMeetings.find(s => Number(s.id) === Number(subId))
+    ? window.dbEventMeetings.find(s => Number(resolveMeetingId(s)) === Number(subId))
     : null;
   const mockEv = typeof eventsData !== 'undefined'
     ? eventsData.find(e => Number(e.id) === Number(evId))
@@ -461,7 +478,7 @@ function editSubEventPrompt(evId, subId) {
   const parentInput = document.getElementById('edit-sub-parent-select');
   if (parentInput) parentInput.value = evId;
   const idInput = document.getElementById('edit-sub-id');
-  if (idInput) idInput.value = sub.id;
+  if (idInput) idInput.value = resolveMeetingId(sub);
 
   const defaultStart = new Date();
   defaultStart.setMinutes(0, 0, 0);
@@ -539,7 +556,7 @@ function saveEditedSubEvent(event) {
 
 function deleteSubEvent(evId, subId) {
   const dbSub = Array.isArray(window.dbEventMeetings)
-    ? window.dbEventMeetings.find(s => Number(s.id) === Number(subId))
+    ? window.dbEventMeetings.find(s => Number(resolveMeetingId(s)) === Number(subId))
     : null;
   const mockEv = eventsData.find(e => Number(e.id) === Number(evId));
   const mockSub = mockEv?.subEvents?.find(s => Number(s.id) === Number(subId));
@@ -618,7 +635,7 @@ function renderSubEventDetail(evId, subId) {
   let pct = 0;
   let participants = null;
 
-  if (window.dbSubMeetingDetail && Number(window.dbSubMeetingDetail.id) === Number(subId)) {
+  if (window.dbSubMeetingDetail && Number(resolveMeetingId(window.dbSubMeetingDetail)) === Number(subId)) {
     const m = window.dbSubMeetingDetail;
     const ev = window.dbSubEventDetail;
     const stats = window.dbSubMeetingStats;
@@ -719,7 +736,7 @@ function parseSubEventDateTime(value, isEndOfDayFallback = false) {
 function getCurrentSubEventSchedule() {
   const activeSubId = Number(window.routeParams?.subevent_id || currentActiveSubEventId);
 
-  if (window.dbSubMeetingDetail && Number(window.dbSubMeetingDetail.id) === activeSubId) {
+  if (window.dbSubMeetingDetail && Number(resolveMeetingId(window.dbSubMeetingDetail)) === activeSubId) {
     return {
       startDate: parseSubEventDateTime(window.dbSubMeetingDetail.start_date, false),
       endDate: parseSubEventDateTime(window.dbSubMeetingDetail.end_date || window.dbSubMeetingDetail.start_date, true),
@@ -807,8 +824,16 @@ function renderSubParticipants(pList) {
     return bPic - aPic;
   });
 
+  const canManageSub = currentRole === 'superadmin'
+    || (window.canManageSubEvent !== undefined ? Boolean(window.canManageSubEvent) : Boolean(window.canManageEventMembers));
+
   sortedList.forEach((p, idx) => {
     const isHadir = p.status === 'Hadir';
+    const actionCellHtml = canManageSub
+      ? (!isHadir
+        ? `<button class="btn btn-sm btn-green" onclick="manualAbsenSubParticipant(${idx}, ${p.id || 0})"><i class="fa-solid fa-check"></i> Absen Manual</button>`
+        : `<button class="action-link danger" onclick="koreksiAbsenSubParticipant(${idx}, ${p.id || 0})">Koreksi (Batal)</button>`)
+      : '—';
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><strong>${escapeHtml(p.name)}</strong></td>
@@ -817,12 +842,7 @@ function renderSubParticipants(pList) {
       <td>${escapeHtml(p.time || '—')}</td>
       <td>${p.method && p.method !== '—' ? `<span class="badge badge-blue">${escapeHtml(p.method)}</span>` : '—'}</td>
       <td><strong class="${isHadir ? 'point-positive' : 'point-negative'}">${isHadir ? '+3' : (p.status === 'Tidak Hadir' ? '-1' : '0')}</strong></td>
-      <td>
-        ${!isHadir
-          ? `<button class="btn btn-sm btn-green" onclick="manualAbsenSubParticipant(${idx}, ${p.id || 0})"><i class="fa-solid fa-check"></i> Absen Manual</button>`
-          : `<button class="action-link danger" onclick="koreksiAbsenSubParticipant(${idx}, ${p.id || 0})">Koreksi (Batal)</button>`
-        }
-      </td>
+      <td>${actionCellHtml}</td>
     `;
     tbody.appendChild(tr);
   });

@@ -3,13 +3,17 @@
   <div class="card">
     <div class="card-header">
       <div>
-        <span class="card-title">Daftar Event Utama</span>
-        <div class="card-subtitle">Setiap Event Utama memayungi beberapa Sub Event aktivitas</div>
+        <span class="card-title"><?= has_role('Admin') ? 'Daftar Event Utama' : 'Daftar Event Saya' ?></span>
+        <div class="card-subtitle"><?= has_role('Admin')
+            ? 'Setiap Event Utama memayungi beberapa Sub Event aktivitas'
+            : 'Daftar event yang Anda ikuti beserta peran dan progres aktivitasnya' ?></div>
       </div>
 
-      <button class="btn btn-blue" id="btn-create-event-main" onclick="openModal('modal-add-event')">
-        <i class="fa-solid fa-plus"></i> Buat Event
-      </button>
+      <?php if (has_role('Admin')): ?>
+        <button class="btn btn-blue" id="btn-create-event-main" onclick="openModal('modal-add-event')">
+          <i class="fa-solid fa-plus"></i> Buat Event
+        </button>
+      <?php endif; ?>
     </div>
     <form method="GET" action="/event" class="toolbar">
       <div class="search-group">
@@ -32,7 +36,7 @@
     <div class="event-primary-grid" id="event-grid">
 
     </div>
-    <div id="event-pagination" class="d-flex justify-content-between align-items-center flex-wrap gap-2 px-3 pb-3"></div>
+    <div id="event-pagination"></div>
   </div>
 
   <div class="modal-overlay" id="modal-edit-event">
@@ -41,7 +45,7 @@
         <h3>Edit Event Utama</h3>
         <button type="button" class="modal-close" onclick="closeModal('modal-edit-event')">&times;</button>
       </div>
-      <form id="form-edit-event" method="POST" target="event-edit-result-frame">
+      <form id="form-edit-event" method="POST">
         <?= csrf_field() ?>
         <div class="modal-body">
           <div class="field-group">
@@ -80,7 +84,6 @@
       </form>
     </div>
   </div>
-  <iframe name="event-edit-result-frame" id="event-edit-result-frame" title="Hasil edit event" hidden></iframe>
 
 <?php
 require_once __DIR__ . '/../components/modals/delete-modal-helper.php';
@@ -96,4 +99,5 @@ render_delete_confirm_modal(
 </div>
 <script>
   window.dbEvents = <?= json_encode($eventsDataList) ?>;
+  window.dbEventsPagination = <?= json_encode($eventPagination ?? ['page' => 1, 'size' => 12, 'total' => count($eventsDataList), 'totalPages' => 1]) ?>;
 </script>

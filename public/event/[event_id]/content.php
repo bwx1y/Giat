@@ -2,7 +2,9 @@
 <script>
   window.dbEventDetail   = <?= json_encode($_dbEventDetail) ?>;
   window.dbEventMeetings = <?= json_encode($_dbEventMeetings) ?>;
+  window.dbEventMeetingsPagination = <?= json_encode($_eventMeetingsPagination ?? ['page' => 1, 'size' => 10, 'total' => count($_dbEventMeetings ?? []), 'totalPages' => 1]) ?>;
   window.dbEventMemberCandidates = <?= json_encode($_dbEventMemberCandidates) ?>;
+  window.isCurrentEventPic = <?= json_encode((bool) $_isAdminBiasa) ?>;
   window.eventMemberAddedName = <?= json_encode($memberAddedToastName, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
   window.subeventUpdatedTitle = <?= json_encode($subeventUpdatedTitle ?? null, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 </script>
@@ -32,7 +34,7 @@
 <div id="page-event-detail" class="page">
 
         <div class="breadcrumb-wrap">
-          <a class="breadcrumb-item" onclick="navTo('event')"><i class="fa-solid fa-calendar-days"></i> Event</a>
+          <a class="breadcrumb-item" onclick="navTo('event')"><i class="fa-solid fa-calendar-days"></i> <span id="detail-bc-root"><?= $_isSuperAdmin ? 'Event' : 'Event Saya' ?></span></a>
           <span class="breadcrumb-separator"><i class="fa-solid fa-chevron-right"></i></span>
           <span class="breadcrumb-current" id="detail-breadcrumb-name">Webinar Nasional 2026</span>
         </div>
@@ -91,6 +93,7 @@
               </tbody>
             </table>
           </div>
+          <div id="event-subevents-pagination"></div>
         </div>
       </div>
 

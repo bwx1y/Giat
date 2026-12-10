@@ -1,8 +1,8 @@
 
 <div id="page-subevent-detail" class="page">
   <div class="breadcrumb-wrap">
-    <a class="breadcrumb-item" onclick="navTo(currentRole === 'admin' ? 'admin-dashboard' : 'event')">
-      <i class="fa-solid fa-calendar-days"></i> <span id="sub-bc-root">Event</span>
+    <a class="breadcrumb-item" onclick="navTo('event')">
+      <i class="fa-solid fa-calendar-days"></i> <span id="sub-bc-root"><?= has_role('Admin') ? 'Event' : 'Event Saya' ?></span>
     </a>
     <span class="breadcrumb-separator"><i class="fa-solid fa-chevron-right"></i></span>
     <a class="breadcrumb-item" id="sub-bc-parent" onclick="backToParentEvent()">Webinar Nasional 2026</a>
@@ -27,9 +27,15 @@
           </div>
         </div>
         <div>
-          <button class="btn btn-blue btn-qr-gen" onclick="openQrForCurrentSubEvent()">
-            <i class="fa-solid fa-qrcode"></i> Generate QR Absensi
-          </button>
+          <?php if (!empty($_canManageSubEvent)): ?>
+            <button class="btn btn-blue btn-qr-gen" onclick="openQrForCurrentSubEvent()">
+              <i class="fa-solid fa-qrcode"></i> Generate QR Absensi
+            </button>
+          <?php else: ?>
+            <button class="btn btn-blue btn-qr-gen" onclick="openAttendanceQrScanner()">
+              <i class="fa-solid fa-qrcode"></i> Scan QR Absensi
+            </button>
+          <?php endif; ?>
         </div>
       </div>
     </div>
@@ -69,9 +75,12 @@
   <div class="card">
     <div class="card-header">
       <div>
-        <span class="card-title">Daftar Kehadiran Peserta Sub Event</span>
-        <div class="card-subtitle">Absensi real-time melalui scan QR code atau manual oleh PIC</div>
+        <span class="card-title"><?= !empty($_canManageSubEvent) ? 'Daftar Kehadiran Peserta Sub Event' : 'Status Kehadiran Saya' ?></span>
+        <div class="card-subtitle"><?= !empty($_canManageSubEvent)
+            ? 'Absensi real-time melalui scan QR code atau manual oleh PIC'
+            : 'Status kehadiran dan perolehan point Anda pada Sub Event ini' ?></div>
       </div>
+      <?php if (!empty($_canManageSubEvent)): ?>
       <form method="GET" action="/event/<?= (int)$_subDetailEventId ?>/subevent/<?= (int)$_subDetailMeetingId ?>" class="d-flex align-items-center gap-2">
         <div class="search-group">
           <div class="search-wrap search-wrap-sm">
@@ -84,6 +93,7 @@
           <a href="/event/<?= (int)$_subDetailEventId ?>/subevent/<?= (int)$_subDetailMeetingId ?>" class="btn btn-outline btn-sm">Reset</a>
         <?php endif; ?>
       </form>
+      <?php endif; ?>
     </div>
     <div class="table-wrap">
       <table>
@@ -111,4 +121,5 @@
   window.dbSubMeetingStats  = <?= json_encode($_dbSubMeetingStats) ?>;
   window.dbSubMeetingDetail = <?= json_encode($_dbSubMeetingDetail) ?>;
   window.dbSubParticipants  = <?= json_encode($_dbSubParticipants) ?>;
+  window.canManageSubEvent  = <?= json_encode((bool) ($_canManageSubEvent ?? false)) ?>;
 </script>

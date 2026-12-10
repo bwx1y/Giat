@@ -10,9 +10,11 @@ function renderEvents() {
   let list = eventsData;
   if (Array.isArray(window.dbEvents)) {
     list = window.dbEvents.map(ev => ({
-      id: ev.id,
+      id: resolveEventId(ev),
       name: ev.title || ev.name,
       desc: ev.description || ev.desc || 'Tidak ada deskripsi kegiatan.',
+      location: ev.location || ev.loc || '',
+      myRole: ev.my_role || ev.myRole || '',
       dateRange: (ev.start_date && ev.end_date)
         ? (formatDateId(ev.start_date.split(' ')[0]) + ' s/d ' + formatDateId(ev.end_date.split(' ')[0]))
         : (ev.dateRange || 'Belum diatur'),
@@ -24,11 +26,21 @@ function renderEvents() {
 
   if (list.length === 0) {
     grid.innerHTML = '<div class="text-navy" style="grid-column: 1 / -1; padding: 40px; text-align: center;">Tidak ada event yang ditemukan.</div>';
+    if (typeof renderPagination === 'function' && window.dbEventsPagination) {
+      renderPagination('event-pagination', window.dbEventsPagination);
+    }
     return;
   }
 
   list.forEach(ev => {
     const statusCls = getScheduleBadgeClass(ev.status, 'badge-blue', 'badge-gray');
+    const isPicRole = String(ev.myRole || '').toLowerCase() === 'admin';
+    const roleBadgeHtml = ev.myRole
+      ? `<span class="badge ${isPicRole ? 'badge-purple' : 'badge-gray'} ms-1">${isPicRole ? 'PIC' : 'Anggota'}</span>`
+      : '';
+    const locationMetaHtml = (ev.location && ev.location !== '-')
+      ? `<div class="event-meta-item"><i class="fa-solid fa-location-dot"></i> ${escapeHtml(ev.location)}</div>`
+      : '';
 
     const card = document.createElement('div');
     card.className = 'event-primary-card';
@@ -41,11 +53,13 @@ function renderEvents() {
         <div class="event-primary-desc">${escapeHtml(ev.desc)}</div>
         <div class="event-meta-list">
           <div class="event-meta-item"><i class="fa-regular fa-calendar"></i> ${escapeHtml(ev.dateRange)}</div>
+          ${locationMetaHtml}
           <div class="event-meta-item"><i class="fa-solid fa-users"></i> ${escapeHtml(ev.totalPeserta)} Total Peserta</div>
         </div>
         <div>
           <span class="subevent-pill-count"><i class="fa-solid fa-sitemap"></i> ${ev.subEvents.length || 0} Sub Event</span>
           <span class="badge ${statusCls} ms-1">${escapeHtml(ev.status)}</span>
+          ${roleBadgeHtml}
         </div>
       </div>
       <div class="event-primary-footer">
@@ -62,6 +76,10 @@ function renderEvents() {
     `;
     grid.appendChild(card);
   });
+
+  if (typeof renderPagination === 'function' && window.dbEventsPagination) {
+    renderPagination('event-pagination', window.dbEventsPagination);
+  }
 }
 
 function filterEvents() {
@@ -110,7 +128,7 @@ function saveNewEvent() {
 
 function editEventPrompt(id) {
   const ev = Array.isArray(window.dbEvents)
-    ? window.dbEvents.find(event => String(event.id) === String(id))
+    ? window.dbEvents.find(event => String(resolveEventId(event)) === String(id))
     : null;
   if (!ev) { showToast('Data event tidak ditemukan.', 'error'); return; }
 
@@ -135,7 +153,7 @@ function editEventPrompt(id) {
 
 function deleteEvent(id) {
   const event = Array.isArray(window.dbEvents)
-    ? window.dbEvents.find(item => String(item.id) === String(id))
+    ? window.dbEvents.find(item => String(resolveEventId(item)) === String(id))
     : null;
   if (!event) { showToast('Data event tidak ditemukan.', 'error'); return; }
 
@@ -168,6 +186,66 @@ async function confirmDeleteEvent() {
 
 function openEventDetail(eventId) {
   window.location.assign(`/event/${encodeURIComponent(eventId)}`);
+}
+
+async function submitEventForm(form, modalId, mode = 'create') {
+  const formData = new FormData(form);
+  const title = String(formData.get('title') || '').trim();
+  const startDate = String(formData.get('start_date') || '').trim();
+  const endDate = String(formData.get('end_date') || '').trim();
+
+  if (!title || !startDate || !endDate) {
+    showToast('Nama event, tanggal mulai, dan tanggal selesai wajib diisi.', 'error');
+    return;
+  }
+  if (endDate < startDate) {
+    showToast('Tanggal selesai tidak boleh lebih awal dari tanggal mulai.', 'error');
+    return;
+  }
+
+  const submitButton = form.querySelector('button[type="submit"]');
+  if (submitButton) submitButton.disabled = true;
+
+  try {
+    const response = await fetch(form.action, {
+      method: 'POST',
+      body: formData,
+      credentials: 'same-origin',
+    });
+
+    if (response.status === 401 || response.status === 403) {
+      throw new Error('Anda tidak memiliki akses untuk menyimpan event.');
+    }
+
+    const finalPath = response.url
+      ? new URL(response.url, window.location.origin).pathname.replace(/\/+$/, '')
+      : '';
+
+    if (mode === 'create') {
+      if (finalPath.endsWith('/create')) {
+        throw new Error('Validasi gagal atau sesi kedaluwarsa. Periksa kembali isian.');
+      }
+      if (!response.ok && !finalPath.includes('/admin/event')) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+    } else if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    closeModal(modalId);
+    showToast(
+      mode === 'create' ? 'Event berhasil dibuat.' : 'Event berhasil diperbarui.',
+      'success'
+    );
+    setTimeout(() => window.location.reload(), 1200);
+  } catch (error) {
+    showToast(
+      `Gagal ${mode === 'create' ? 'membuat' : 'memperbarui'} event: ${error.message}`,
+      'error'
+    );
+  } finally {
+    if (submitButton) submitButton.disabled = false;
+  }
 }
 
 function setEventCrudFlash(flash) {
