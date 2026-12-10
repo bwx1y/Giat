@@ -11,16 +11,18 @@
             </button>
           </div>
           <form method="GET" action="/users" class="toolbar">
-            <div class="search-wrap search-wrap-sm">
-              <i class="fa-solid fa-magnifying-glass"></i>
-              <input type="text" name="m_search" id="member-search" placeholder="Cari nama atau username…" value="<?= htmlspecialchars($mSearch) ?>" />
+            <div class="search-group">
+              <div class="search-wrap search-wrap-sm">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" name="m_search" id="member-search" placeholder="Cari nama atau username…" value="<?= htmlspecialchars($mSearch) ?>" />
+              </div>
+              <button type="submit" class="btn btn-blue btn-search">Cari</button>
             </div>
             <select name="m_role" class="filter-select" id="member-filter-role" onchange="this.form.submit()">
               <option value="">Semua Role</option>
               <option value="Admin" <?= $mRole === 'Admin' ? 'selected' : '' ?>>Admin</option>
               <option value="Member" <?= $mRole === 'Member' ? 'selected' : '' ?>>Member</option>
             </select>
-            <button type="submit" class="btn btn-blue btn-sm">Cari</button>
             <?php if (!empty($mSearch) || !empty($mRole)): ?>
               <a href="/users" class="btn btn-outline btn-sm">Reset</a>
             <?php endif; ?>

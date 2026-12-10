@@ -3,6 +3,9 @@
 // ============================================================
 
 function pageRoute(pageId) {
+  if (pageId === 'user-dashboard' && currentRole === 'admin') {
+    return '/dashboard?page_view=user-dashboard';
+  }
   if (pageId === 'dashboard' || pageId === 'admin-dashboard' || pageId === 'user-dashboard') {
     return '/dashboard';
   }
@@ -25,6 +28,7 @@ function pageRoute(pageId) {
 
 function pageFromLocation() {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  const pageView = new URLSearchParams(window.location.search).get('page_view');
 
   const subEventMatch = path.match(/^\/event\/(\d+)\/subevent\/(\d+)$/);
   if (subEventMatch) {
@@ -39,7 +43,15 @@ function pageFromLocation() {
     return 'event-detail';
   }
 
-  if (path === '/dashboard') return defaultPage[currentRole];
+  if (path === '/dashboard' || path === '/') {
+    if (pageView === 'user-dashboard' && (currentRole === 'admin' || currentRole === 'member')) {
+      return 'user-dashboard';
+    }
+    if (pageView === 'admin-dashboard' && currentRole === 'admin') {
+      return 'admin-dashboard';
+    }
+    return defaultPage[currentRole];
+  }
 
   const routePages = {
     '/users': 'anggota',
@@ -50,7 +62,7 @@ function pageFromLocation() {
     '/riwayat': 'user-history',
   };
   return routePages[path]
-    || new URLSearchParams(window.location.search).get('page_view')
+    || pageView
     || defaultPage[currentRole];
 }
 
@@ -67,7 +79,8 @@ function navTo(pageId, historyMode = 'push') {
     // Halaman tidak ada di DOM (server hanya render page yang relevan dengan URL saat ini).
     // Lakukan hard navigation ke URL tujuan agar server me-render page yang benar.
     const route = pageRoute(pageId);
-    if (historyMode !== 'replace' && window.location.pathname !== route) {
+    const currentUrl = `${window.location.pathname}${window.location.search || ''}`;
+    if (historyMode !== 'replace' && currentUrl !== route) {
       window.location.href = route;
     }
     return;
@@ -77,9 +90,14 @@ function navTo(pageId, historyMode = 'push') {
 
   const route = pageRoute(pageId);
   if (historyMode === 'replace') {
-    window.history.replaceState({ pageId }, '', route);
-  } else if (historyMode === 'push' && window.location.pathname !== route) {
-    window.history.pushState({ pageId }, '', route);
+    const basePath = route.split('?')[0];
+    const preservedSuffix = `${window.location.search || ''}${window.location.hash || ''}`;
+    window.history.replaceState({ pageId }, '', basePath + preservedSuffix);
+  } else if (historyMode === 'push') {
+    const currentUrl = `${window.location.pathname}${window.location.search || ''}`;
+    if (currentUrl !== route) {
+      window.history.pushState({ pageId }, '', route);
+    }
   }
 
   document.getElementById('topbar-title').textContent = pageTitles[pageId] || 'GIAT';

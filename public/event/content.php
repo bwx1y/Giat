@@ -12,9 +12,12 @@
       </button>
     </div>
     <form method="GET" action="/event" class="toolbar">
-      <div class="search-wrap search-wrap-sm">
-        <i class="fa-solid fa-magnifying-glass"></i>
-        <input type="text" name="search" id="search-event" placeholder="Cari Event Utama…" value="<?= htmlspecialchars($eventSearch) ?>" />
+      <div class="search-group">
+        <div class="search-wrap search-wrap-sm">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" name="search" id="search-event" placeholder="Cari Event Utama…" value="<?= htmlspecialchars($eventSearch) ?>" />
+        </div>
+        <button type="submit" class="btn btn-blue btn-search">Cari</button>
       </div>
       <select name="status" class="filter-select" id="filter-event-status" onchange="this.form.submit()">
         <option value="">Semua Status</option>
@@ -22,7 +25,6 @@
         <option value="in progress" <?= strcasecmp($eventStatus, 'in progress') === 0 ? 'selected' : '' ?>>in progress</option>
         <option value="Done" <?= strcasecmp($eventStatus, 'Done') === 0 ? 'selected' : '' ?>>Done</option>
       </select>
-      <button type="submit" class="btn btn-blue btn-sm">Cari</button>
       <?php if (!empty($eventSearch) || !empty($eventStatus)): ?>
         <a href="/event" class="btn btn-outline btn-sm">Reset</a>
       <?php endif; ?>

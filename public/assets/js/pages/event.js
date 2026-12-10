@@ -8,7 +8,7 @@ function renderEvents() {
   grid.innerHTML = '';
 
   let list = eventsData;
-  if (Array.isArray(window.dbEvents) && window.dbEvents.length > 0) {
+  if (Array.isArray(window.dbEvents)) {
     list = window.dbEvents.map(ev => ({
       id: ev.id,
       name: ev.title || ev.name,
@@ -20,9 +20,6 @@ function renderEvents() {
       subEvents: ev.sub_event_count !== undefined ? { length: parseInt(ev.sub_event_count) } : (ev.subEvents || []),
       status: computeScheduleStatus(ev.start_date, ev.end_date, ev.status, true),
     }));
-  } else if (Array.isArray(window.dbEvents) && window.dbEvents.length === 0
-    && (window.location.search.includes('search=') || window.location.search.includes('status='))) {
-    list = [];
   }
 
   if (list.length === 0) {

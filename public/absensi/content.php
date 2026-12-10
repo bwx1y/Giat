@@ -7,24 +7,30 @@
               <div class="card-subtitle">Semua riwayat absensi tercatat berdasarkan sesi Sub Event terkait</div>
             </div>
           </div>
-          <div class="toolbar">
-            <div class="search-wrap">
-              <i class="fa-solid fa-magnifying-glass"></i>
-              <input type="text" id="absensi-search" placeholder="Cari anggota, event, atau sub event…"
-                oninput="filterAbsensiList()" />
+          <form class="toolbar" onsubmit="filterAbsensiList(); return false;">
+            <div class="search-group search-group-flex">
+              <div class="search-wrap">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="absensi-search" placeholder="Cari anggota, event, atau sub event…"
+                  oninput="filterAbsensiList()" />
+              </div>
+              <button type="submit" class="btn btn-blue btn-search">Cari</button>
             </div>
-            <select class="filter-select" id="absensi-filter-event" onchange="filterAbsensiList()">
-              <option value="">Semua Event Utama</option>
-              <?php foreach ($eventList as $event): ?>
-                <option value="<?= htmlspecialchars((string) $event['id'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($event['title'], ENT_QUOTES, 'UTF-8') ?></option>
-              <?php endforeach; ?>
-            </select>
-            <select class="filter-select" id="absensi-filter-status" onchange="filterAbsensiList()">
-              <option value="">Semua Status</option>
-              <option value="Hadir">Hadir (+3)</option>
-              <option value="Tidak Hadir">Tidak Hadir (-1)</option>
-            </select>
-          </div>
+            <div class="absensi-filter-row">
+              <select class="filter-select" id="absensi-filter-event" onchange="filterAbsensiList()">
+                <option value="">Semua Event Utama</option>
+                <?php foreach ($eventList as $event): ?>
+                  <option value="<?= htmlspecialchars((string) $event['id'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($event['title'], ENT_QUOTES, 'UTF-8') ?></option>
+                <?php endforeach; ?>
+              </select>
+              <select class="filter-select" id="absensi-filter-status" onchange="filterAbsensiList()">
+                <option value="">Semua Status</option>
+                <option value="Hadir">Hadir (+3)</option>
+                <option value="Tidak Hadir">Tidak Hadir (-1)</option>
+              </select>
+              <button type="button" class="btn btn-outline btn-sm" id="absensi-reset-btn" style="display:none;" onclick="resetAbsensiFilters()">Reset</button>
+            </div>
+          </form>
                     <div class="table-wrap">
             <table>
               <thead>

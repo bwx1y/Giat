@@ -54,23 +54,70 @@ function renderAbsensiList() {
     `;
     tbody.appendChild(tr);
   });
+
+  filterAbsensiList();
 }
 
 function filterAbsensiList() {
-  const q = document.getElementById('absensi-search').value.toLowerCase();
-  const evFilter = document.getElementById('absensi-filter-event').value;
-  const stFilter = document.getElementById('absensi-filter-status').value;
+  const searchInput = document.getElementById('absensi-search');
+  const eventSelect = document.getElementById('absensi-filter-event');
+  const statusSelect = document.getElementById('absensi-filter-status');
+  const resetBtn = document.getElementById('absensi-reset-btn');
+  const tbody = document.getElementById('absensi-all-tbody');
+
+  const q = (searchInput?.value || '').trim().toLowerCase();
+  const evFilter = eventSelect?.value || '';
+  const stFilter = statusSelect?.value || '';
+
+  if (resetBtn) {
+    resetBtn.style.display = (q || evFilter || stFilter) ? 'inline-flex' : 'none';
+  }
+
+  let visibleCount = 0;
+  let hasDataRows = false;
 
   document.querySelectorAll('#absensi-all-tbody tr').forEach(row => {
-    const matchQ = row.dataset.member.includes(q)
+    if (row.id === 'absensi-empty-filter-row') return;
+    if (row.dataset.member === undefined) return;
+
+    hasDataRows = true;
+    const matchQ = !q
+      || row.dataset.member.includes(q)
       || row.dataset.event.includes(q)
       || row.dataset.subevent.includes(q);
     const matchEv = !evFilter || (Array.isArray(window.dbAttendance)
       ? row.dataset.eventId === evFilter
       : row.dataset.event === evFilter.toLowerCase());
     const matchSt = !stFilter || row.dataset.status === stFilter;
-    row.style.display = matchQ && matchEv && matchSt ? '' : 'none';
+    const visible = matchQ && matchEv && matchSt;
+    row.style.display = visible ? '' : 'none';
+    if (visible) visibleCount++;
   });
+
+  if (!tbody || !hasDataRows) return;
+
+  let emptyRow = document.getElementById('absensi-empty-filter-row');
+  if (visibleCount === 0) {
+    if (!emptyRow) {
+      emptyRow = document.createElement('tr');
+      emptyRow.id = 'absensi-empty-filter-row';
+      emptyRow.innerHTML = '<td colspan="8" style="text-align:center;padding:30px;color:var(--slate-400);">Tidak ada data absensi yang cocok dengan pencarian.</td>';
+      tbody.appendChild(emptyRow);
+    }
+    emptyRow.style.display = '';
+  } else if (emptyRow) {
+    emptyRow.style.display = 'none';
+  }
+}
+
+function resetAbsensiFilters() {
+  const searchInput = document.getElementById('absensi-search');
+  const eventSelect = document.getElementById('absensi-filter-event');
+  const statusSelect = document.getElementById('absensi-filter-status');
+  if (searchInput) searchInput.value = '';
+  if (eventSelect) eventSelect.value = '';
+  if (statusSelect) statusSelect.value = '';
+  filterAbsensiList();
 }
 
 function koreksiGlobalAbsensi(idx) {
