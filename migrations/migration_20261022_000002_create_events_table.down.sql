@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS events CASCADE;
+            DROP TYPE IF EXISTS event_status CASCADE;

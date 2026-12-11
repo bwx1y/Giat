@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX idx_mv_user_dashboard_member_user_id ON mv_user_dashboard_member(user_id);

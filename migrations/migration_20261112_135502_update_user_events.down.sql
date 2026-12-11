@@ -1,0 +1,1 @@
+ALTER TABLE user_meetings DROP COLUMN IF EXISTS code;
