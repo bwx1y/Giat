@@ -10,13 +10,13 @@ $monthlyTrendResult = $monthlyTrendStmt->fetchAll(PDO::FETCH_ASSOC);
 
 // 2. Top 5 Anggota Paling Aktif (Point) - dari Materialized View mv_user_dashboard_member (pg_cron)
 $topMemberStmt = $applicationDb->query("SELECT 
-    u.id AS user_id,
+    u.user_id AS user_id,
     u.full_name AS member_name,
     m.sub_event_hadir AS total_attended,
     m.tidak_hadir AS total_absent,
     m.total_point AS total_points
 FROM mv_user_dashboard_member m
-JOIN users u ON u.id = m.user_id
+JOIN users u ON u.user_id = m.user_id
 WHERE u.deleted_at IS NULL AND u.active = true
 ORDER BY m.total_point DESC, u.full_name ASC
 LIMIT 5");

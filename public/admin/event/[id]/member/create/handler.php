@@ -14,7 +14,7 @@ $body = validate([
 ], '/admin/event/' . $idx . '/member/create');
 
 $nameStmt = $applicationDb->prepare(
-    'SELECT full_name FROM users WHERE id = :user_id AND deleted_at IS NULL'
+    'SELECT full_name FROM users WHERE user_id = :user_id AND deleted_at IS NULL'
 );
 $nameStmt->execute(['user_id' => $body['user_id']]);
 $memberName = $nameStmt->fetchColumn();

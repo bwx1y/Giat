@@ -48,7 +48,7 @@ if ($_canManageSubEvent) {
                        CASE WHEN v.status = 1 THEN 3 ELSE 0 END AS point
                 FROM vw_absent v
                 LEFT JOIN user_meetings um ON um.user_event_id = v.user_event_id AND um.meeting_id = v.meeting_id AND um.deleted_at IS NULL
-                LEFT JOIN user_events ue ON ue.id = v.user_event_id AND ue.deleted_at IS NULL
+                LEFT JOIN user_events ue ON ue.user_event_id = v.user_event_id AND ue.deleted_at IS NULL
                 WHERE v.meeting_id = :meeting_id";
     $pParams = [':meeting_id' => $_subDetailMeetingId];
 
@@ -73,7 +73,7 @@ if ($_canManageSubEvent) {
                     CASE WHEN v.status = 1 THEN 3 ELSE 0 END AS point
              FROM vw_absent v
              LEFT JOIN user_meetings um ON um.user_event_id = v.user_event_id AND um.meeting_id = v.meeting_id AND um.deleted_at IS NULL
-             LEFT JOIN user_events ue ON ue.id = v.user_event_id AND ue.deleted_at IS NULL
+             LEFT JOIN user_events ue ON ue.user_event_id = v.user_event_id AND ue.deleted_at IS NULL
              WHERE v.meeting_id = :meeting_id AND v.user_id = :user_id
              LIMIT 1"
         );

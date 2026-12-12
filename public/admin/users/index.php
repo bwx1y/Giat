@@ -10,7 +10,7 @@ if (($currentUser['role']?? '') !== 'Admin') {
 $search = trim($_GET['m_search'] ?? $_GET['search'] ?? $_GET['q'] ?? '');
 $role   = trim($_GET['m_role'] ?? $_GET['role'] ?? '');
 
-$sql = "SELECT id, username, full_name, email, role, active, created_at FROM users WHERE deleted_at IS NULL";
+$sql = "SELECT user_id AS id, user_id, username, full_name, email, role, active, created_at FROM users WHERE deleted_at IS NULL";
 $params = [];
 
 if (in_array($role, ['Admin', 'Member'])) {
@@ -22,7 +22,7 @@ if ($search !== '') {
     $params[':search'] = '%' . $search . '%';
 }
 
-$sql .= " ORDER BY id ASC";
+$sql .= " ORDER BY user_id ASC";
 
 $stmt = $applicationDb->prepare($sql);
 $stmt->execute($params);

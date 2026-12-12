@@ -20,7 +20,7 @@ $sql = "UPDATE events
             start_date = :start_date, 
             end_date = :end_date, 
             status = :status 
-        WHERE id = :id";
+        WHERE event_id = :id";
 
 $stmt = $applicationDb->prepare($sql);
 

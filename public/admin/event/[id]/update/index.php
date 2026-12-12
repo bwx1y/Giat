@@ -7,10 +7,11 @@ if (empty($id)) {
 
 $stmt = queryBuilder(
     table: 'events',
+    columns: ['*', 'event_id AS id'],
     filters: [
         [
             'key' => 'id',
-            'query' => 'id = :id',
+            'query' => 'event_id = :id',
             'value' => $id,
         ]
     ],

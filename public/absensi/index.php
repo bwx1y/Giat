@@ -55,9 +55,9 @@ if ($_absiIsEventAdmin) {
     $result = $results ?? [];
 
     $_picEventsStmt = $applicationDb->prepare(
-        "SELECT DISTINCT e.id, e.title
+        "SELECT DISTINCT e.event_id AS id, e.title
          FROM user_events ue
-         INNER JOIN events e ON e.id = ue.event_id AND e.deleted_at IS NULL
+         INNER JOIN events e ON e.event_id = ue.event_id AND e.deleted_at IS NULL
          WHERE ue.user_id = :user_id AND ue.role = 'Admin' AND ue.deleted_at IS NULL
          ORDER BY e.title ASC"
     );

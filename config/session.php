@@ -18,7 +18,7 @@ function set_user_session($user): void
     session_regenerate_id(true);
 
     $_SESSION['user_logged_in'] = true;
-    $_SESSION['user_id'] = $user['id'];
+    $_SESSION['user_id'] = $user['user_id'] ?? $user['id'];
     $_SESSION['username'] = $user['username'];
     $_SESSION['role'] = $user['role'] ?? 'Member';
 }
@@ -55,7 +55,7 @@ function current_user()
     global $applicationDb;
     if ($applicationDb instanceof PDO) {
         try {
-            $stmt = $applicationDb->prepare("SELECT id, username, full_name, role, active, created_at FROM users WHERE id = :id");
+            $stmt = $applicationDb->prepare("SELECT user_id AS id, user_id, username, full_name, role, active, created_at FROM users WHERE user_id = :id");
             $stmt->execute(['id' => $_SESSION['user_id']]);
             $user = $stmt->fetch();
 

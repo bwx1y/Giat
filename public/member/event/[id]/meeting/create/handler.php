@@ -27,7 +27,7 @@ try {
     $stmt = $applicationDb->prepare('
         INSERT INTO meetings (event_id, title, location, start_date, end_date, status) 
         VALUES (:event_id, :title, :location, :start_date, :end_date, :status)
-        RETURNING id
+        RETURNING meeting_id
     ');
 
     $stmt->execute([
