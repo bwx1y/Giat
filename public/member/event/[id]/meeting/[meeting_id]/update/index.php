@@ -10,10 +10,11 @@ if (empty($eventId) || empty($meetingId)) {
 
 $stmt = queryBuilder(
     table: 'meetings',
+    columns: ['*', 'meeting_id AS id'],
     filters: [
         [
             'key' => 'id',
-            'query' => 'id = :id',
+            'query' => 'meeting_id = :id',
             'value' => $meetingId,
         ],
         [

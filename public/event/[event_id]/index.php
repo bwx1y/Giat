@@ -202,7 +202,7 @@ $_dbEventMemberCandidates = [];
 if ($canManageEventMembers) {
     require __DIR__ . '/../../admin/event/[id]/member/create/index.php';
     global $applicationDb;
-    $_adminIdsStmt = $applicationDb->query("SELECT id FROM users WHERE role = 'Admin'");
+    $_adminIdsStmt = $applicationDb->query("SELECT user_id FROM users WHERE role = 'Admin'");
     $_adminIdMap   = array_flip($_adminIdsStmt->fetchAll(PDO::FETCH_COLUMN));
     $_dbEventMemberCandidates = array_values(array_filter(
         $userList ?? [],
@@ -226,15 +226,15 @@ $_eventMeetingsPagination = build_pagination_meta($_subPage, $_subSize, $_mtTota
 $_mtOffset = ($_eventMeetingsPagination['page'] - 1) * $_eventMeetingsPagination['size'];
 
 $_mtStmt = $applicationDb->prepare(
-    'SELECT m.id, m.title, m.location, m.start_date, m.end_date, m.status,
+    'SELECT m.meeting_id AS id, m.meeting_id, m.title, m.location, m.start_date, m.end_date, m.status,
             COALESCE(s.total_peserta, 0)        AS total_peserta,
             COALESCE(s.hadir, 0)                AS hadir,
             COALESCE(s.tidak_hadir, 0)          AS tidak_hadir,
             COALESCE(s.persentase_kehadiran, 0) AS persentase_kehadiran
      FROM meetings m
-     LEFT JOIN vw_meeting_stats s ON s.meeting_id = m.id
+     LEFT JOIN vw_meeting_stats s ON s.meeting_id = m.meeting_id
      WHERE m.event_id = :event_id AND m.deleted_at IS NULL
-     ORDER BY m.start_date ASC, m.id ASC
+     ORDER BY m.start_date ASC, m.meeting_id ASC
      LIMIT :limit OFFSET :offset'
 );
 $_mtStmt->bindValue(':event_id', $_detailEventId, PDO::PARAM_INT);

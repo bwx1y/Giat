@@ -9,7 +9,7 @@ if (!$idx) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'DELETE') {
-    $stmt = $applicationDb->prepare("UPDATE events SET deleted_at = CURRENT_TIMESTAMP WHERE id = :id AND deleted_at IS NULL");
+    $stmt = $applicationDb->prepare("UPDATE events SET deleted_at = CURRENT_TIMESTAMP WHERE event_id = :id AND deleted_at IS NULL");
 
     $stmt->bindParam(':id', $idx);
     $stmt->execute();

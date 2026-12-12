@@ -46,7 +46,7 @@ $leaderboardStmt = $applicationDb->query("SELECT
     (COUNT(*) - SUM(v.status)) AS total_absent,
     (SUM(v.status) * 3) - ((COUNT(*) - SUM(v.status)) * 1) AS total_points
 FROM vw_absent v
-JOIN users u ON u.id = v.user_id
+JOIN users u ON u.user_id = v.user_id
 WHERE u.active = true
 GROUP BY v.user_id, v.member_name
 ORDER BY total_points DESC, v.member_name ASC

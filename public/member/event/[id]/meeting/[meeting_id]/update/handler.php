@@ -24,7 +24,7 @@ $sql = "UPDATE meetings
             start_date = :start_date, 
             end_date = :end_date, 
             status = :status 
-        WHERE id = :id AND event_id = :event_id AND deleted_at IS NULL";
+        WHERE meeting_id = :id AND event_id = :event_id AND deleted_at IS NULL";
 
 $stmt = $applicationDb->prepare($sql);
 $stmt->execute([

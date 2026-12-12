@@ -11,8 +11,8 @@ $stmt = $applicationDb->prepare('WITH registered_users AS (SELECT DISTINCT user_
                           FROM user_events
                           WHERE event_id = :event_id
                             AND deleted_at IS NULL)
-SELECT users.id, users.full_name
-FROM users LEFT JOIN registered_users ON registered_users.user_id = users.id
+SELECT users.user_id AS id, users.user_id, users.full_name
+FROM users LEFT JOIN registered_users ON registered_users.user_id = users.user_id
 WHERE users.deleted_at IS NULL
   AND registered_users.user_id IS NULL
 ORDER BY users.full_name;');

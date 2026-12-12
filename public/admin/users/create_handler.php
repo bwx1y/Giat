@@ -29,7 +29,7 @@ $email = $rawEmail !== '' ? strtolower($rawEmail) : ($username . '@giat.test');
 $password = $data['password'];
 $role = $data['role'];
 
-$stmtCheck = $applicationDb->prepare("SELECT id FROM users WHERE username = :username AND deleted_at IS NULL LIMIT 1");
+$stmtCheck = $applicationDb->prepare("SELECT user_id FROM users WHERE username = :username AND deleted_at IS NULL LIMIT 1");
 $stmtCheck->execute([':username' => $username]);
 
 if ($stmtCheck->fetch()) {
@@ -39,7 +39,7 @@ if ($stmtCheck->fetch()) {
     exit;
 }
 
-$stmtEmailCheck = $applicationDb->prepare("SELECT id FROM users WHERE email = :email AND deleted_at IS NULL LIMIT 1");
+$stmtEmailCheck = $applicationDb->prepare("SELECT user_id FROM users WHERE email = :email AND deleted_at IS NULL LIMIT 1");
 $stmtEmailCheck->execute([':email' => $email]);
 
 if ($stmtEmailCheck->fetch()) {

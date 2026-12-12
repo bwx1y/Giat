@@ -29,7 +29,7 @@ $rawEmail = trim((string) ($data['email'] ?? ''));
 $role     = $data['role'];
 $password = $data['password'] ?? '';
 
-$stmtCheck = $applicationDb->prepare("SELECT id, email FROM users WHERE id = :id AND deleted_at IS NULL LIMIT 1");
+$stmtCheck = $applicationDb->prepare("SELECT user_id, email FROM users WHERE user_id = :id AND deleted_at IS NULL LIMIT 1");
 $stmtCheck->execute([':id' => $id]);
 $existingUser = $stmtCheck->fetch(PDO::FETCH_ASSOC);
 
@@ -42,7 +42,7 @@ if (!$existingUser) {
 $email = $rawEmail !== '' ? strtolower($rawEmail) : $existingUser['email'];
 
 if ($email !== null && $email !== '') {
-    $stmtEmailCheck = $applicationDb->prepare("SELECT id FROM users WHERE email = :email AND id != :id AND deleted_at IS NULL LIMIT 1");
+    $stmtEmailCheck = $applicationDb->prepare("SELECT user_id FROM users WHERE email = :email AND user_id != :id AND deleted_at IS NULL LIMIT 1");
     $stmtEmailCheck->execute([':email' => $email, ':id' => $id]);
 
     if ($stmtEmailCheck->fetch()) {
@@ -59,7 +59,7 @@ if (!empty($password)) {
     $stmt = $applicationDb->prepare("
         UPDATE users
         SET full_name = :full_name, email = :email, role = :role, password = :password
-        WHERE id = :id AND deleted_at IS NULL
+        WHERE user_id = :id AND deleted_at IS NULL
     ");
     $stmt->execute([
         ':full_name' => $fullName,
@@ -72,7 +72,7 @@ if (!empty($password)) {
     $stmt = $applicationDb->prepare("
         UPDATE users
         SET full_name = :full_name, email = :email, role = :role
-        WHERE id = :id AND deleted_at IS NULL
+        WHERE user_id = :id AND deleted_at IS NULL
     ");
     $stmt->execute([
         ':full_name' => $fullName,

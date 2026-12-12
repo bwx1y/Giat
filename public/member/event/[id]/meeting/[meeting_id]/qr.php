@@ -170,7 +170,7 @@ if ($eventId <= 0 || $meetingId <= 0) {
 }
 
 $meetingStmt = $applicationDb->prepare("
-    SELECT id FROM meetings WHERE id = :meeting_id AND event_id = :event_id
+    SELECT meeting_id FROM meetings WHERE meeting_id = :meeting_id AND event_id = :event_id
 ");
 $meetingStmt->execute(['meeting_id' => $meetingId, 'event_id' => $eventId]);
 if (!$meetingStmt->fetchColumn()) {
@@ -220,7 +220,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $enrollStmt = $applicationDb->prepare(
-        'SELECT id FROM user_events WHERE user_id = :user_id AND event_id = :event_id AND deleted_at IS NULL LIMIT 1'
+        'SELECT user_event_id FROM user_events WHERE user_id = :user_id AND event_id = :event_id AND deleted_at IS NULL LIMIT 1'
     );
     $enrollStmt->execute(['user_id' => $userId, 'event_id' => $eventId]);
     $userEventId = (int) $enrollStmt->fetchColumn();
@@ -248,7 +248,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $existingStmt = $applicationDb->prepare("
-            SELECT id FROM user_meetings
+            SELECT user_meeting_id FROM user_meetings
             WHERE user_event_id = :user_event_id AND meeting_id = :meeting_id AND deleted_at IS NULL
             LIMIT 1
         ");
@@ -292,7 +292,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $insertStmt = $applicationDb->prepare("
                 INSERT INTO user_meetings (user_event_id, meeting_id, attendance_method, code)
                 VALUES (:user_event_id, :meeting_id, 'Qr', :code)
-                RETURNING id
+                RETURNING user_meeting_id
             ");
             $insertStmt->execute([
                 'user_event_id' => $userEventId,
@@ -390,7 +390,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $release();
 
     $existingStmt = $applicationDb->prepare("
-        SELECT id FROM user_meetings
+        SELECT user_meeting_id FROM user_meetings
         WHERE user_event_id = :user_event_id AND meeting_id = :meeting_id AND deleted_at IS NULL
         LIMIT 1
     ");
@@ -403,7 +403,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $userStmt = $applicationDb->prepare("
         SELECT full_name, username, email
         FROM users
-        WHERE id = :id AND deleted_at IS NULL
+        WHERE user_id = :id AND deleted_at IS NULL
         LIMIT 1
     ");
     $userStmt->execute(['id' => $userId]);
@@ -418,7 +418,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $recipientEmail = $member['username'] . '@giat.test';
     }
 
-    $meetingInfoStmt = $applicationDb->prepare("SELECT title FROM meetings WHERE id = :id LIMIT 1");
+    $meetingInfoStmt = $applicationDb->prepare("SELECT title FROM meetings WHERE meeting_id = :id LIMIT 1");
     $meetingInfoStmt->execute(['id' => $meetingId]);
     $meetingTitle = (string) ($meetingInfoStmt->fetchColumn() ?: 'Sub Event GIAT');
 

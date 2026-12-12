@@ -22,7 +22,7 @@ $id = (int)$id;
 if ($id === (int) $currentUser['id']) {
     die("Aksi ditolak: Anda tidak dapat menghapus akun Anda sendiri");
 }
-$stmt = $applicationDb->prepare("UPDATE users SET deleted_at = NOW() WHERE id = :id AND deleted_at IS NULL");
+$stmt = $applicationDb->prepare("UPDATE users SET deleted_at = NOW() WHERE user_id = :id AND deleted_at IS NULL");
 $stmt->execute([':id' => $id]);
 header("Location: index.php?success=Pengguna berhasil dihapus");
 exit;

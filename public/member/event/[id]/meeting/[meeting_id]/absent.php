@@ -29,9 +29,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Presensi bergantung pada baris keanggotaan event, bukan pada user mentah.
     $ueStmt = $applicationDb->prepare("
-        SELECT ue.id
+        SELECT ue.user_event_id
         FROM user_events ue
-        JOIN meetings m ON m.id = :meeting_id
+        JOIN meetings m ON m.meeting_id = :meeting_id
         WHERE ue.user_id = :user_id
           AND ue.event_id = m.event_id
           AND ue.deleted_at IS NULL
@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $checkStmt = $applicationDb->prepare("
-        SELECT id 
+        SELECT user_meeting_id AS id 
         FROM user_meetings 
         WHERE user_event_id = :user_event_id 
           AND meeting_id = :meeting_id 
@@ -61,7 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $deleteStmt = $applicationDb->prepare("
             UPDATE user_meetings 
             SET deleted_at = NOW() 
-            WHERE id = :id
+            WHERE user_meeting_id = :id
         ");
         $deleteStmt->bindValue(':id', $existingRecord['id'], PDO::PARAM_INT);
         $deleteStmt->execute();

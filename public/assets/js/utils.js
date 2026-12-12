@@ -410,3 +410,134 @@ function renderNearestEventCard(containerId, events, options = {}) {
 
   return nearest;
 }
+
+function findNearestSubEventByDate(events) {
+  if (!Array.isArray(events) || events.length === 0) return null;
+
+  const now = new Date();
+  const candidates = [];
+
+  events.forEach(ev => {
+    if (!ev || typeof ev !== 'object') return;
+    const eventId = ev.id ?? ev.event_id ?? null;
+    const eventTitle = ev.title || ev.name || ev.event_title || 'Event';
+    const myRole = ev.my_role || ev.myRole || '';
+    const rawSubs = Array.isArray(ev.subEvents) ? ev.subEvents : [];
+
+    rawSubs.forEach(sub => {
+      if (!sub || typeof sub !== 'object') return;
+      const subId = sub.meeting_id ?? sub.id ?? null;
+      const subTitle = sub.meeting_title || sub.title || sub.name || 'Sub Event';
+      const rawStart = sub.meeting_start_date || sub.start_date || sub.rawStart || '';
+      const rawEnd = sub.meeting_end_date || sub.end_date || sub.rawEnd || rawStart;
+      const attendanceStatus = sub.status_kehadiran || '';
+
+      if (!rawStart && !rawEnd) return;
+
+      const rank = rankScheduleCloseness(rawStart, rawEnd, sub.status || 'Not started', false, now);
+      candidates.push({
+        id: subId,
+        title: subTitle,
+        eventId,
+        eventTitle,
+        myRole,
+        attendanceStatus,
+        rawStart,
+        rawEnd,
+        ...rank,
+      });
+    });
+  });
+
+  if (candidates.length === 0) return null;
+
+  candidates.sort((a, b) => (a.tier - b.tier)
+    || (a.distanceMs - b.distanceMs)
+    || (a.secondaryMs - b.secondaryMs));
+
+  return candidates[0];
+}
+
+function renderNearestSubEventCard(containerId, events, options = {}) {
+  const container = document.getElementById(containerId);
+  if (!container) return null;
+
+  const nearest = findNearestSubEventByDate(events);
+  if (!nearest) {
+    container.innerHTML = '';
+    return null;
+  }
+
+  const startDatePart = String(nearest.rawStart || '').slice(0, 10);
+  const startTimePart = String(nearest.rawStart || '').slice(11, 16);
+  const endDatePart = String(nearest.rawEnd || '').slice(0, 10);
+  const endTimePart = String(nearest.rawEnd || '').slice(11, 16);
+
+  let scheduleText = 'Jadwal belum diatur';
+  if (startDatePart) {
+    const dateLabel = (endDatePart && endDatePart !== startDatePart)
+      ? `${formatDateId(startDatePart)} s/d ${formatDateId(endDatePart)}`
+      : formatDateId(startDatePart);
+    const timeLabel = startTimePart
+      ? (endTimePart ? `${startTimePart} – ${endTimePart}` : startTimePart)
+      : '';
+    scheduleText = timeLabel ? `${dateLabel}, ${timeLabel}` : dateLabel;
+  }
+
+  const statusBadgeCls = getScheduleBadgeClass(nearest.status, 'badge-blue', 'badge-gray');
+  const indicatorHtml = nearest.status === 'Done'
+    ? '<i class="fa-regular fa-calendar-check"></i>'
+    : '<span class="live-dot"></span>';
+
+  let attendanceBadgeHtml = '';
+  if (nearest.attendanceStatus === 'Hadir') {
+    attendanceBadgeHtml = '<span class="badge badge-green" style="margin-left:6px;vertical-align:middle;">Hadir</span>';
+  } else if (nearest.attendanceStatus === 'Tidak Hadir') {
+    attendanceBadgeHtml = '<span class="badge badge-red" style="margin-left:6px;vertical-align:middle;">Tidak Hadir</span>';
+  }
+
+  const eventIdNum = Number(nearest.eventId);
+  const buttons = [];
+  if (Number.isInteger(eventIdNum) && eventIdNum > 0) {
+    buttons.push(`
+      <button type="button" class="btn btn-outline btn-sm" onclick="scrollToUserEventBlock(${eventIdNum})">
+        <i class="fa-solid fa-list-check"></i> Lihat Progres
+      </button>
+    `);
+  }
+  if (nearest.status !== 'Done' && nearest.attendanceStatus !== 'Hadir') {
+    buttons.push(`
+      <button type="button" class="btn btn-blue btn-sm" onclick="openAttendanceQrScanner()">
+        <i class="fa-solid fa-qrcode"></i> Scan QR
+      </button>
+    `);
+  }
+  const actionsHtml = buttons.length > 0
+    ? `<div style="display:flex;gap:8px;flex-wrap:wrap;">${buttons.join('')}</div>`
+    : '';
+
+  container.innerHTML = `
+    <div class="card card-active-session">
+      <div class="card-body card-body-between">
+        <div>
+          <div class="session-tag">
+            ${indicatorHtml}
+            <span>Sub Event Terdekat · ${escapeHtml(nearest.relativeLabel)}</span>
+          </div>
+          <div class="session-title">
+            ${escapeHtml(nearest.title)}
+            <span class="badge ${statusBadgeCls}" style="margin-left:8px;vertical-align:middle;">${escapeHtml(nearest.status)}</span>
+            ${attendanceBadgeHtml}
+          </div>
+          <div class="session-meta">
+            <span><i class="fa-solid fa-layer-group"></i> ${escapeHtml(nearest.eventTitle)}</span>
+            <span><i class="fa-regular fa-calendar"></i> ${escapeHtml(scheduleText)}</span>
+          </div>
+        </div>
+        ${actionsHtml}
+      </div>
+    </div>
+  `;
+
+  return nearest;
+}

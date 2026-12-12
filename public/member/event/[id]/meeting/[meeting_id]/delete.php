@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'DELETE') {
     $stmt = $applicationDb->prepare('
         UPDATE meetings 
         SET deleted_at = CURRENT_TIMESTAMP 
-        WHERE id = :id AND event_id = :event_id AND deleted_at IS NULL
+        WHERE meeting_id = :id AND event_id = :event_id AND deleted_at IS NULL
     ');
 
     $stmt->execute([
