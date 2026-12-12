@@ -405,16 +405,25 @@ function openAddSubEventModal(targetEventId) {
   const defaultStart = new Date();
   defaultStart.setMinutes(0, 0, 0);
   const defaultEnd = new Date(defaultStart.getTime() + 60 * 60 * 1000);
-  document.getElementById('new-sub-start').value = formatDateTimeLocal(defaultStart);
-  document.getElementById('new-sub-end').value = formatDateTimeLocal(defaultEnd);
+  setSubEventDateTimeValue('new-sub-start', formatDateTimeLocal(defaultStart));
+  setSubEventDateTimeValue('new-sub-end', formatDateTimeLocal(defaultEnd));
   document.getElementById('new-sub-loc').value = 'Ruang Meeting A';
 
   openModal('modal-add-subevent');
 }
 
+function setSubEventDateTimeValue(inputId, value) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  input.value = value || '';
+  if (input._flatpickr && typeof input._flatpickr.setDate === 'function') {
+    input._flatpickr.setDate(value || null, false);
+  }
+}
+
 function formatDateTimeLocal(date) {
   const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-  return localDate.toISOString().slice(0, 16);
+  return localDate.toISOString().slice(0, 16).replace('T', ' ');
 }
 
 function saveNewSubEvent(event) {
@@ -445,8 +454,8 @@ function toDateTimeLocalValue(value) {
   if (!value || typeof value !== 'string') return '';
   const trimmed = value.trim();
   const match = trimmed.match(/^(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2})/);
-  if (match) return `${match[1]}T${match[2]}`;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return `${trimmed}T09:00`;
+  if (match) return `${match[1]} ${match[2]}`;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return `${trimmed} 09:00`;
   return '';
 }
 
@@ -485,10 +494,14 @@ function editSubEventPrompt(evId, subId) {
   const defaultEnd = new Date(defaultStart.getTime() + 60 * 60 * 1000);
 
   document.getElementById('edit-sub-name').value = sub.title || sub.name || '';
-  document.getElementById('edit-sub-start').value =
-    toDateTimeLocalValue(sub.start_date) || formatDateTimeLocal(defaultStart);
-  document.getElementById('edit-sub-end').value =
-    toDateTimeLocalValue(sub.end_date) || formatDateTimeLocal(defaultEnd);
+  setSubEventDateTimeValue(
+    'edit-sub-start',
+    toDateTimeLocalValue(sub.start_date) || formatDateTimeLocal(defaultStart)
+  );
+  setSubEventDateTimeValue(
+    'edit-sub-end',
+    toDateTimeLocalValue(sub.end_date) || formatDateTimeLocal(defaultEnd)
+  );
   document.getElementById('edit-sub-loc').value = sub.location || sub.loc || '';
 
   openModal('modal-edit-subevent');

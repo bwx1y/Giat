@@ -23,15 +23,24 @@
         </div>
         <button type="submit" class="btn btn-blue btn-search">Cari</button>
       </div>
-      <select name="status" class="filter-select" id="filter-event-status" onchange="this.form.submit()">
-        <option value="">Semua Status</option>
-        <option value="Not started" <?= strcasecmp($eventStatus, 'Not started') === 0 ? 'selected' : '' ?>>Not started</option>
-        <option value="in progress" <?= strcasecmp($eventStatus, 'in progress') === 0 ? 'selected' : '' ?>>in progress</option>
-        <option value="Done" <?= strcasecmp($eventStatus, 'Done') === 0 ? 'selected' : '' ?>>Done</option>
-      </select>
-      <?php if (!empty($eventSearch) || !empty($eventStatus)): ?>
-        <a href="/event" class="btn btn-outline btn-sm">Reset</a>
-      <?php endif; ?>
+      <div class="absensi-filter-row">
+        <select name="status" class="filter-select" id="filter-event-status" onchange="this.form.submit()">
+          <option value="">Semua Status</option>
+          <option value="Not started" <?= strcasecmp($eventStatus, 'Not started') === 0 ? 'selected' : '' ?>>Not started</option>
+          <option value="in progress" <?= strcasecmp($eventStatus, 'in progress') === 0 ? 'selected' : '' ?>>in progress</option>
+          <option value="Done" <?= strcasecmp($eventStatus, 'Done') === 0 ? 'selected' : '' ?>>Done</option>
+        </select>
+        <?php if (!has_role('Admin')): ?>
+          <select name="my_role" class="filter-select" id="filter-event-role" onchange="this.form.submit()">
+            <option value="">Semua Peran</option>
+            <option value="Admin" <?= strcasecmp($eventRoleFilter ?? '', 'Admin') === 0 ? 'selected' : '' ?>>Sebagai PIC</option>
+            <option value="Member" <?= strcasecmp($eventRoleFilter ?? '', 'Member') === 0 ? 'selected' : '' ?>>Sebagai Member</option>
+          </select>
+        <?php endif; ?>
+        <?php if (!empty($eventSearch) || !empty($eventStatus) || !empty($eventRoleFilter)): ?>
+          <a href="/event" class="btn btn-outline btn-sm">Reset</a>
+        <?php endif; ?>
+      </div>
     </form>
     <div class="event-primary-grid" id="event-grid">
 

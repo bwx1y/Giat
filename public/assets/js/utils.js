@@ -497,11 +497,15 @@ function renderNearestSubEventCard(containerId, events, options = {}) {
   }
 
   const eventIdNum = Number(nearest.eventId);
+  const subIdNum = Number(nearest.id);
   const buttons = [];
   if (Number.isInteger(eventIdNum) && eventIdNum > 0) {
+    const detailOnClick = (Number.isInteger(subIdNum) && subIdNum > 0)
+      ? `openSubEventDetail(${eventIdNum}, ${subIdNum})`
+      : `openEventDetail(${eventIdNum})`;
     buttons.push(`
-      <button type="button" class="btn btn-outline btn-sm" onclick="scrollToUserEventBlock(${eventIdNum})">
-        <i class="fa-solid fa-list-check"></i> Lihat Progres
+      <button type="button" class="btn btn-outline btn-sm" onclick="${detailOnClick}">
+        <i class="fa-solid fa-eye"></i> Lihat Detail
       </button>
     `);
   }
