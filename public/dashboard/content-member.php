@@ -95,12 +95,13 @@ $memberAttendanceRate = (float) ($memberDashboardStats['tingkat_kehadiran']  ?? 
   <div id="user-nearest-event-container"></div>
 
   <div class="section-header">
-    <h2 class="section-title">Daftar Event & Progres Sub Event</h2>
+    <h2 class="section-title">Event Terdekat & Progres Sub Event</h2>
     <div class="d-flex align-items-center gap-2">
       <form method="POST" action="/dashboard">
         <?= csrf_field() ?>
         <button type="submit" class="btn btn-outline btn-sm">Muat Ulang Data</button>
       </form>
+      <a href="#" class="action-link" onclick="navTo('event');return false;">Semua Event</a>
       <a href="#" class="action-link" onclick="navTo('user-history');return false;">Lihat Riwayat Lengkap</a>
     </div>
   </div>

@@ -77,10 +77,8 @@ function renderUserDashboard() {
   });
 
   const allUserEvents = Array.from(events.values());
-  const nearestEvent = renderNearestEventCard('user-nearest-event-container', allUserEvents, {
-    mode: 'member',
-    showMyRole: true,
-  });
+  renderNearestSubEventCard('user-nearest-event-container', allUserEvents);
+  const nearestEvent = findNearestEventByDate(allUserEvents);
 
   if (allUserEvents.length === 0) {
     container.innerHTML = '<div class="card"><div class="card-body">Belum ada event yang diikuti.</div></div>';
@@ -94,7 +92,9 @@ function renderUserDashboard() {
     return (rA.tier - rB.tier) || (rA.distanceMs - rB.distanceMs) || (rA.secondaryMs - rB.secondaryMs);
   });
 
-  allUserEvents.forEach(ev => {
+  const visibleUserEvents = allUserEvents.slice(0, 1);
+
+  visibleUserEvents.forEach(ev => {
     let completedCount = 0;
     let eventPoints = 0;
     const rowsHtml = ev.subEvents.length === 0
