@@ -4,12 +4,13 @@ require_login();
 require_once __DIR__ . '/../components/schedule-status-helper.php';
 require_once __DIR__ . '/../components/pagination-helper.php';
 
-$eventSearch = $_GET['search'] ?? '';
-$eventStatus = $_GET['status'] ?? '';
+$eventSearch     = $_GET['search'] ?? '';
+$eventStatus     = $_GET['status'] ?? '';
+$eventRoleFilter = !has_role('Admin') ? (string) ($_GET['my_role'] ?? '') : '';
 
 $eventPage = max(1, (int) ($_GET['page'] ?? 1));
 $eventSize = min(max((int) ($_GET['size'] ?? 12), 1), 100);
-$hasFilter = ($eventSearch !== '' || $eventStatus !== '');
+$hasFilter = ($eventSearch !== '' || $eventStatus !== '' || $eventRoleFilter !== '');
 
 $_GET['page'] = $hasFilter ? 1 : $eventPage;
 $_GET['size'] = $hasFilter ? 200 : $eventSize;
@@ -80,13 +81,16 @@ if (has_role('Admin')) {
 
 $filteredEventsList = array_values(array_filter(
     $rawEventsList,
-    static function (array $ev) use ($eventSearch, $eventStatus): bool {
+    static function (array $ev) use ($eventSearch, $eventStatus, $eventRoleFilter): bool {
         if (!matches_fe_search(
             $eventSearch,
             $ev['title'] ?? null,
             $ev['description'] ?? null,
             $ev['location'] ?? null
         )) {
+            return false;
+        }
+        if ($eventRoleFilter !== '' && strcasecmp((string) ($ev['my_role'] ?? ''), $eventRoleFilter) !== 0) {
             return false;
         }
         if ($eventStatus === '') {
