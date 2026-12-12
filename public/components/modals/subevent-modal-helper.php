@@ -44,11 +44,11 @@ if (!function_exists('render_subevent_form_modal')) {
         <div class="field-row">
           <div class="field-group">
             <label for="<?= $startId ?>">Mulai</label>
-            <input type="datetime-local" name="start_date" id="<?= $startId ?>" required />
+            <input type="text" name="start_date" id="<?= $startId ?>" class="datetimepicker" placeholder="Pilih tanggal &amp; jam mulai" required />
           </div>
           <div class="field-group">
             <label for="<?= $endId ?>">Selesai</label>
-            <input type="datetime-local" name="end_date" id="<?= $endId ?>" required />
+            <input type="text" name="end_date" id="<?= $endId ?>" class="datetimepicker" placeholder="Pilih tanggal &amp; jam selesai" required />
           </div>
         </div>
         <div class="field-group">
@@ -66,3 +66,19 @@ if (!function_exists('render_subevent_form_modal')) {
 <?php
     }
 }
+?>
+<script>
+  if (!window.__subeventDatetimePickerInit) {
+    window.__subeventDatetimePickerInit = true;
+    document.addEventListener('DOMContentLoaded', function () {
+      if (typeof flatpickr === 'function') {
+        flatpickr('.datetimepicker', {
+          enableTime: true,
+          time_24hr: true,
+          dateFormat: 'Y-m-d H:i',
+          allowInput: true,
+        });
+      }
+    });
+  }
+</script>
