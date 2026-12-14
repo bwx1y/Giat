@@ -6,6 +6,7 @@
   let qrPollInFlight = false;
   let qrRenderedCode = null;
   let pendingDeleteConfirmHandler = null;
+  const selectedEventMemberMap = new Map();
 
 const QR_ACTIVE_STATUS = 'QR aktif. Kode berganti otomatis setelah presensi berhasil atau masa berlakunya habis.';
 
@@ -51,36 +52,134 @@ async function confirmDeleteAction() {
   }
 }
 
-function toggleCustomMemberSelect(event) {
-  if (event) {
-    event.preventDefault();
-    event.stopPropagation();
-  }
-  const wrap = document.getElementById('wrap-add-member-user-id');
-  if (wrap) {
-    wrap.classList.toggle('open');
-  }
+function syncMemberHiddenInputs() {
+  const hiddenContainer = document.getElementById('add-member-hidden-inputs');
+  if (!hiddenContainer) return;
+
+  hiddenContainer.innerHTML = '';
+  selectedEventMemberMap.forEach((entry, uid) => {
+    const idInput = document.createElement('input');
+    idInput.type = 'hidden';
+    idInput.name = 'user_ids[]';
+    idInput.value = String(uid);
+    hiddenContainer.appendChild(idInput);
+
+    const roleInput = document.createElement('input');
+    roleInput.type = 'hidden';
+    roleInput.name = `roles[${uid}]`;
+    roleInput.value = entry.role || 'Member';
+    hiddenContainer.appendChild(roleInput);
+  });
 }
 
-function selectCustomMember(id, name) {
-  const hiddenInput = document.getElementById('add-member-user-id');
-  const label = document.getElementById('label-add-member-user-id');
-  const wrap = document.getElementById('wrap-add-member-user-id');
-  const options = document.querySelectorAll('#options-add-member-user-id .custom-select-option');
+function syncCustomMemberSelectionUI() {
+  const selectedCountEl = document.getElementById('add-member-selected-count');
+  const submitLabelEl = document.getElementById('submit-add-member-label');
 
-  if (hiddenInput) hiddenInput.value = id;
-  if (label) {
-    label.textContent = name;
-    label.style.color = 'var(--navy)';
+  syncMemberHiddenInputs();
+
+  if (selectedCountEl) {
+    selectedCountEl.textContent = `${selectedEventMemberMap.size} dipilih`;
   }
-  options.forEach(opt => {
-    if (opt.textContent === name) {
-      opt.classList.add('selected');
-    } else {
-      opt.classList.remove('selected');
+  if (submitLabelEl) {
+    submitLabelEl.textContent = selectedEventMemberMap.size > 0
+      ? `Tambah ${selectedEventMemberMap.size} Peserta`
+      : 'Tambah Peserta';
+  }
+
+  document.querySelectorAll('#add-member-candidates-tbody tr[data-user-id]').forEach(row => {
+    const uid = String(row.dataset.userId || '');
+    const isSelected = selectedEventMemberMap.has(uid);
+    row.classList.toggle('selected', isSelected);
+    const cb = row.querySelector('input[type="checkbox"]');
+    if (cb) cb.checked = isSelected;
+  });
+
+  renderSelectedMembersTable();
+}
+
+function renderSelectedMembersTable() {
+  const tbody = document.getElementById('add-member-selected-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+
+  if (selectedEventMemberMap.size === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:28px 12px;color:var(--slate-400);">Belum ada peserta yang dipilih.</td></tr>';
+    return;
+  }
+
+  let idx = 1;
+  selectedEventMemberMap.forEach((entry, uid) => {
+    const isPic = entry.role === 'Admin';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="color:var(--slate-400);">${idx++}</td>
+      <td><strong>${escapeHtml(entry.name)}</strong></td>
+      <td>
+        <select class="member-role-select ${isPic ? 'is-pic' : ''}" onchange="updateSelectedMemberRole('${escapeHtml(uid)}', this.value, this)">
+          <option value="Member" ${!isPic ? 'selected' : ''}>Member</option>
+          <option value="Admin" ${isPic ? 'selected' : ''}>PIC</option>
+        </select>
+      </td>
+      <td style="text-align:right;">
+        <button type="button" class="action-link danger" onclick="toggleCustomMemberOption('${escapeHtml(uid)}', '')" title="Hapus dari pilihan">
+          <i class="fa-solid fa-trash-can"></i>
+        </button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function updateSelectedMemberRole(id, role, selectEl) {
+  const key = String(id);
+  const entry = selectedEventMemberMap.get(key);
+  if (!entry) return;
+  entry.role = (role === 'Admin') ? 'Admin' : 'Member';
+  if (selectEl) {
+    selectEl.classList.toggle('is-pic', entry.role === 'Admin');
+  }
+  syncMemberHiddenInputs();
+}
+
+function toggleCustomMemberOption(id, name) {
+  const key = String(id);
+  if (selectedEventMemberMap.has(key)) {
+    selectedEventMemberMap.delete(key);
+  } else {
+    selectedEventMemberMap.set(key, { name, role: 'Member' });
+  }
+  syncCustomMemberSelectionUI();
+}
+
+function selectAllVisibleEventMembers() {
+  document.querySelectorAll('#add-member-candidates-tbody tr[data-user-id]').forEach(row => {
+    if (row.style.display === 'none') return;
+    const uid = String(row.dataset.userId || '');
+    const name = String(row.dataset.userName || '');
+    if (uid && !selectedEventMemberMap.has(uid)) {
+      selectedEventMemberMap.set(uid, { name, role: 'Member' });
     }
   });
-  if (wrap) wrap.classList.remove('open');
+  syncCustomMemberSelectionUI();
+}
+
+function clearSelectedEventMembers() {
+  selectedEventMemberMap.clear();
+  syncCustomMemberSelectionUI();
+}
+
+function filterCustomMemberOptions(query) {
+  const q = String(query || '').trim().toLowerCase();
+  let visibleCount = 0;
+  document.querySelectorAll('#add-member-candidates-tbody tr[data-user-id]').forEach(row => {
+    const name = String(row.dataset.userName || '').toLowerCase();
+    const match = !q || name.includes(q);
+    row.style.display = match ? '' : 'none';
+    if (match) visibleCount++;
+  });
+  const availableCountEl = document.getElementById('add-member-available-count');
+  if (availableCountEl) availableCountEl.textContent = String(visibleCount);
 }
 
 function escapeToastText(value) {
@@ -109,35 +208,31 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 function openAddEventMemberModal(eventId) {
+  selectedEventMemberMap.clear();
+
+  const searchInput = document.getElementById('add-member-search');
+  if (searchInput) searchInput.value = '';
+
   const form = document.getElementById('form-add-event-member');
   if (form) {
     form.action = `/admin/event/${encodeURIComponent(eventId)}/member/create/handler`;
     form.onsubmit = function(e) {
-      const hiddenInput = document.getElementById('add-member-user-id');
-      if (!hiddenInput || !hiddenInput.value) {
+      if (selectedEventMemberMap.size === 0) {
         e.preventDefault();
         if (typeof showToast === 'function') {
-          showToast('Silakan pilih anggota terlebih dahulu.', 'warning');
+          showToast('Silakan pilih minimal 1 anggota terlebih dahulu.', 'warning');
         } else {
-          alert('Silakan pilih anggota terlebih dahulu.');
+          alert('Silakan pilih minimal 1 anggota terlebih dahulu.');
         }
         return false;
       }
     };
   }
 
-  const hiddenInput = document.getElementById('add-member-user-id');
-  if (hiddenInput) hiddenInput.value = '';
-
-  const label = document.getElementById('label-add-member-user-id');
-  if (label) {
-    label.textContent = '— Pilih anggota —';
-    label.style.color = '';
-  }
-
-  const optionsContainer = document.getElementById('options-add-member-user-id');
-  if (optionsContainer) {
-    optionsContainer.innerHTML = '';
+  const tbody = document.getElementById('add-member-candidates-tbody');
+  const availableCountEl = document.getElementById('add-member-available-count');
+  if (tbody) {
+    tbody.innerHTML = '';
 
     let candidates = Array.isArray(window.dbEventMemberCandidates) ? window.dbEventMemberCandidates : [];
     if (candidates.length === 0 && typeof members !== 'undefined' && Array.isArray(members)) {
@@ -148,26 +243,31 @@ function openAddEventMemberModal(eventId) {
       candidates = candidates.filter(u => String(u.role || '').toLowerCase() !== 'admin');
     }
 
+    if (availableCountEl) availableCountEl.textContent = String(candidates.length);
+
     if (candidates.length === 0) {
-      optionsContainer.innerHTML = '<div class="custom-select-option disabled">Tidak ada anggota yang tersedia</div>';
+      tbody.innerHTML = '<tr><td colspan="2" style="text-align:center;padding:28px 12px;color:var(--slate-400);">Tidak ada anggota yang tersedia.</td></tr>';
     } else {
       candidates.forEach(u => {
-        const div = document.createElement('div');
-        div.className = 'custom-select-option';
+        const uid = resolveUserId(u);
         const name = u.full_name || u.name || '';
-        div.textContent = name;
-        div.onclick = function(e) {
-          e.stopPropagation();
-          selectCustomMember(u.id, name);
+        const tr = document.createElement('tr');
+        tr.className = 'member-candidate-row';
+        tr.dataset.userId = String(uid);
+        tr.dataset.userName = name;
+        tr.innerHTML = `
+          <td><input type="checkbox" onclick="event.stopPropagation(); toggleCustomMemberOption('${escapeHtml(uid)}', '${escapeHtml(name)}')" /></td>
+          <td><strong>${escapeHtml(name)}</strong></td>
+        `;
+        tr.onclick = function() {
+          toggleCustomMemberOption(uid, name);
         };
-        optionsContainer.appendChild(div);
+        tbody.appendChild(tr);
       });
     }
   }
 
-  const wrap = document.getElementById('wrap-add-member-user-id');
-  if (wrap) wrap.classList.remove('open');
-
+  syncCustomMemberSelectionUI();
   openModal('modal-add-event-member');
 }
 
@@ -190,6 +290,7 @@ function deleteEventMember(eventId, userId) {
           body: new URLSearchParams({ member_id: String(userId) }),
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        window.location.hash = 'event-members';
         window.location.reload();
         return true;
       } catch (error) {
@@ -197,6 +298,75 @@ function deleteEventMember(eventId, userId) {
         return false;
       }
     },
+  });
+}
+
+function switchEventDetailTab(tabName) {
+  const isMembers = tabName === 'members';
+  const subPanel = document.getElementById('tab-panel-subevents');
+  const memPanel = document.getElementById('tab-panel-members');
+  const subBtn = document.getElementById('tab-btn-subevents');
+  const memBtn = document.getElementById('tab-btn-members');
+
+  if (subPanel) subPanel.classList.toggle('event-tab-panel-hidden', isMembers);
+  if (memPanel) memPanel.classList.toggle('event-tab-panel-hidden', !isMembers);
+  if (subBtn) {
+    subBtn.classList.toggle('active', !isMembers);
+    subBtn.setAttribute('aria-selected', !isMembers ? 'true' : 'false');
+  }
+  if (memBtn) {
+    memBtn.classList.toggle('active', isMembers);
+    memBtn.setAttribute('aria-selected', isMembers ? 'true' : 'false');
+  }
+}
+
+function renderEventMembers(query = '') {
+  const tbody = document.getElementById('event-members-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+
+  const isSuperAdmin = currentRole === 'superadmin';
+  const colSpan = isSuperAdmin ? 6 : 5;
+  const rawList = Array.isArray(window.dbEventMembers) ? window.dbEventMembers : [];
+  const q = String(query || '').trim().toLowerCase();
+
+  const filtered = rawList.filter(m => {
+    if (!q) return true;
+    const name = String(m.full_name || m.name || '').toLowerCase();
+    const uname = String(m.username || '').toLowerCase();
+    const email = String(m.email || '').toLowerCase();
+    return name.includes(q) || uname.includes(q) || email.includes(q);
+  });
+
+  if (filtered.length === 0) {
+    const emptyText = rawList.length === 0
+      ? 'Belum ada peserta yang terdaftar pada event ini.'
+      : 'Tidak ada peserta yang cocok dengan pencarian.';
+    tbody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align:center;padding:30px;color:var(--slate-400);">${emptyText}</td></tr>`;
+    return;
+  }
+
+  const activeEventId = Number(window.routeParams?.event_id || currentActiveEventId);
+  filtered.forEach((m, idx) => {
+    const uid = resolveUserId(m);
+    const isPic = String(m.role || '').toLowerCase() === 'admin';
+    const roleBadge = isPic
+      ? '<span class="badge badge-purple">PIC</span>'
+      : '<span class="badge badge-gray">Member</span>';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="color:var(--slate-400);">${idx + 1}</td>
+      <td><strong>${escapeHtml(m.full_name || m.name || '-')}</strong></td>
+      <td>${escapeHtml(m.username || '-')}</td>
+      <td>${escapeHtml(m.email || '-')}</td>
+      <td>${roleBadge}</td>
+      ${isSuperAdmin ? `
+        <td>
+          <button type="button" class="action-link danger" onclick="deleteEventMember(${activeEventId}, ${uid})">Hapus</button>
+        </td>
+      ` : ''}
+    `;
+    tbody.appendChild(tr);
   });
 }
 
@@ -247,7 +417,20 @@ function renderEventDetail(eventId) {
     heroStatusEl.className = `badge ${getScheduleBadgeClass(ev.status, 'badge-blue', 'badge-gray')}`;
   }
   document.getElementById('detail-hero-total-peserta').textContent = ev.totalPeserta;
-  document.getElementById('detail-hero-sub-count').textContent = subEventRows !== null ? subEventRows.length : ev.subCount;
+  const totalSubCount = (window.dbEventMeetingsPagination && Number.isFinite(Number(window.dbEventMeetingsPagination.total)))
+    ? Number(window.dbEventMeetingsPagination.total)
+    : (ev.subCount || (subEventRows !== null ? subEventRows.length : 0));
+  document.getElementById('detail-hero-sub-count').textContent = totalSubCount;
+
+  const tabCountSub = document.getElementById('tab-count-subevents');
+  if (tabCountSub) tabCountSub.textContent = totalSubCount;
+  const tabCountMembers = document.getElementById('tab-count-members');
+  if (tabCountMembers) tabCountMembers.textContent = ev.totalPeserta;
+
+  renderEventMembers(document.getElementById('event-member-search')?.value || '');
+  if (window.location.hash === '#event-members') {
+    switchEventDetailTab('members');
+  }
 
   const btnAddSub = document.getElementById('btn-add-subevent');
   if (btnAddSub) {
