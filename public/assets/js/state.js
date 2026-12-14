@@ -52,14 +52,14 @@ const defaultPage = {
 };
 
 const pageTitles = {
-  dashboard: 'Dashboard Super Admin',
-  anggota: 'Manajemen Data Anggota',
-  event: 'Manajemen Event Utama',
+  dashboard: 'Dashboard',
+  anggota: 'Anggota',
+  event: 'Event',
   'event-detail': 'Detail Event & Sub Event',
   'subevent-detail': 'Detail Sub Event & Absensi',
   'admin-dashboard': 'Event yang Saya Kelola',
-  absensi: 'Rekap Seluruh Absensi',
-  statistik: 'Statistik & Laporan',
-  'user-dashboard': 'Dashboard Anggota',
-  'user-history': 'Riwayat Kehadiran & Point',
+  absensi: 'Rekap Absensi',
+  statistik: 'Statistik ',
+  'user-dashboard': 'Dashboard',
+  'user-history': 'Riwayat Kehadiran',
 };

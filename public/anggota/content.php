@@ -3,7 +3,7 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <span class="card-title">Manajemen Data Anggota</span>
+              <span class="card-title">Manajemen Anggota</span>
               <div class="card-subtitle">Daftar pengguna terdaftar dalam sistem</div>
             </div>
             <button class="btn btn-blue" onclick="openModal('modal-add-member')">

@@ -234,7 +234,8 @@
 
     #sidebar {
       width: var(--sidebar-w);
-      min-height: 100vh;
+      height: 100vh;
+      height: 100dvh;
       background: var(--navy);
       display: flex;
       flex-direction: column;
@@ -242,6 +243,7 @@
       top: 0;
       left: 0;
       z-index: 100;
+      overflow: hidden;
       transition: transform .3s ease;
     }
 
@@ -1877,6 +1879,40 @@ tbody tr:hover {
 
 .custom-select-wrapper.open .custom-select-options {
   display: block;
+}
+
+.custom-select-search {
+  position: sticky;
+  top: 0;
+  padding: 8px;
+  background: var(--white);
+  border-bottom: 1px solid var(--slate-100);
+  z-index: 2;
+}
+
+.custom-select-search input {
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 13px;
+  border: 1.5px solid var(--slate-200);
+  border-radius: 6px;
+  outline: none;
+}
+
+.custom-select-search input:focus {
+  border-color: var(--blue-500);
+}
+
+.topbar-logout-mobile {
+  display: none !important;
+  color: var(--red-500);
+  border-color: var(--red-100);
+}
+
+@media (max-width: 640px) {
+  .topbar-logout-mobile {
+    display: inline-flex !important;
+  }
 }
 
 .custom-select-option {
