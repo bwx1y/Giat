@@ -17,7 +17,7 @@
         </div>
         <div class="field-group">
           <label>Email</label>
-          <input type="email" name="email" id="new-member-email" placeholder="nama@email.com" />
+          <input type="email" name="email" id="new-member-email" placeholder="nama@email.com" required />
         </div>
         <div class="field-group">
           <label>Password</label>

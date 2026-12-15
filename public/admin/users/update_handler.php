@@ -18,14 +18,13 @@ $redirectTo = $_SERVER['HTTP_REFERER'] ?? 'index.php';
 $data = validate([
     'id'        => 'required|numeric',
     'full_name' => 'required|min:3|max:255',
-    'email'     => 'email|max:255',
+    'email'     => 'required|email|max:255',
     'role'      => 'required|in:Admin,Member',
     'password'  => 'min:6',
 ], $redirectTo);
 
 $id       = (int) $data['id'];
 $fullName = trim($data['full_name']);
-$rawEmail = trim((string) ($data['email'] ?? ''));
 $role     = $data['role'];
 $password = $data['password'] ?? '';
 
@@ -39,18 +38,16 @@ if (!$existingUser) {
     exit;
 }
 
-$email = $rawEmail !== '' ? strtolower($rawEmail) : $existingUser['email'];
+$email = strtolower(trim((string) $data['email']));
 
-if ($email !== null && $email !== '') {
-    $stmtEmailCheck = $applicationDb->prepare("SELECT user_id FROM users WHERE email = :email AND user_id != :id AND deleted_at IS NULL LIMIT 1");
-    $stmtEmailCheck->execute([':email' => $email, ':id' => $id]);
+$stmtEmailCheck = $applicationDb->prepare("SELECT user_id FROM users WHERE email = :email AND user_id != :id AND deleted_at IS NULL LIMIT 1");
+$stmtEmailCheck->execute([':email' => $email, ':id' => $id]);
 
-    if ($stmtEmailCheck->fetch()) {
-        $_SESSION['field_errors']['email'][] = 'Email sudah digunakan oleh akun lain.';
-        $_SESSION['old_input'] = $data;
-        header("Location: " . $redirectTo);
-        exit;
-    }
+if ($stmtEmailCheck->fetch()) {
+    $_SESSION['field_errors']['email'][] = 'Email sudah digunakan oleh akun lain.';
+    $_SESSION['old_input'] = $data;
+    header("Location: " . $redirectTo);
+    exit;
 }
 
 if (!empty($password)) {

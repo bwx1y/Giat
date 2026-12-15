@@ -17,15 +17,14 @@ $redirectTo = $_SERVER['HTTP_REFERER'] ?? 'index.php';
 $data = validate([
     'username' => 'required|min:3|max:100',
     'full_name' => 'required|min:3|max:255',
-    'email' => 'email|max:255',
+    'email' => 'required|email|max:255',
     'password' => 'required|min:6',
     'role' => 'required|in:Admin,Member',
 ], $redirectTo);
 
 $username = trim($data['username']);
 $fullName = trim($data['full_name']);
-$rawEmail = trim((string) ($data['email'] ?? ''));
-$email = $rawEmail !== '' ? strtolower($rawEmail) : ($username . '@giat.test');
+$email = strtolower(trim((string) $data['email']));
 $password = $data['password'];
 $role = $data['role'];
 
