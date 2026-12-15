@@ -89,7 +89,7 @@ function applyRoleUI(role) {
   const roleBadge = document.getElementById('topbar-role-badge');
   roleBadge.textContent = userInfo[role].role;
 
-  pageTitles.event = (role === 'superadmin') ? 'Manajemen Event Utama' : 'Event Saya';
+  pageTitles.event = (role === 'superadmin') ? 'Manajemen Event' : 'Event Saya';
 
   const btnCreateMain = document.getElementById('btn-create-event-main');
   const btnCreateDash = document.getElementById('btn-create-event-dash');

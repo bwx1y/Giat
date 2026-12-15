@@ -40,15 +40,15 @@ try {
     ]);
 
     $newMeetingId = (int) $stmt->fetchColumn();
-    $creatorUserId = (int) ($creatorEventMember['user_id'] ?? ($_SESSION['user_id'] ?? 0));
+    $creatorUserEventId = (int) ($creatorEventMember['user_event_id'] ?? $creatorEventMember['id'] ?? 0);
 
-    if ($newMeetingId > 0 && $creatorUserId > 0 && $creatorEventMember !== null) {
+    if ($newMeetingId > 0 && $creatorUserEventId > 0) {
         $attendStmt = $applicationDb->prepare("
-            INSERT INTO user_meetings (user_id, meeting_id, attendance_method)
-            VALUES (:user_id, :meeting_id, 'Manually')
+            INSERT INTO user_meetings (user_event_id, meeting_id, attendance_method)
+            VALUES (:user_event_id, :meeting_id, 'Manually')
         ");
         $attendStmt->execute([
-            'user_id' => $creatorUserId,
+            'user_event_id' => $creatorUserEventId,
             'meeting_id' => $newMeetingId,
         ]);
     }

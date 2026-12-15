@@ -243,6 +243,19 @@ $_mtStmt->bindValue(':offset', $_mtOffset, PDO::PARAM_INT);
 $_mtStmt->execute();
 $_dbEventMeetings = $_mtStmt->fetchAll(PDO::FETCH_ASSOC);
 
+$_evMembersStmt = $applicationDb->prepare(
+    "SELECT u.user_id AS id, u.user_id, u.full_name, u.username, u.email, ue.role
+     FROM user_events ue
+     INNER JOIN users u ON u.user_id = ue.user_id AND u.deleted_at IS NULL
+     WHERE ue.event_id = :event_id AND ue.deleted_at IS NULL
+     ORDER BY CASE WHEN ue.role = 'Admin' THEN 0 ELSE 1 END, u.full_name ASC"
+);
+$_evMembersStmt->execute([':event_id' => $_detailEventId]);
+$_dbEventMembers = $_evMembersStmt->fetchAll(PDO::FETCH_ASSOC);
+
+$_dbEventDetail['member_count']    = count($_dbEventMembers);
+$_dbEventDetail['sub_event_count'] = $_mtTotalCount;
+
 $isEventAdmin = $_isEventAdminLocal;
 
 $contentFile = __DIR__ . '/content.php';
