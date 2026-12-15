@@ -43,11 +43,15 @@ function applyMigrations(PDO $pdo): void
 
     $statement = $pdo->prepare("SELECT migration FROM migrations");
     $statement->execute();
-    $appliedMigrations = $statement->fetchAll(PDO::FETCH_COLUMN);
+    $appliedMigrations = array_map(
+        fn($m) => preg_replace('/\.(php|up\.sql)$/', '', $m),
+        $statement->fetchAll(PDO::FETCH_COLUMN)
+    );
 
     $files = scandir($migrationsDir);
-    $files = array_filter($files, fn($f) => pathinfo($f, PATHINFO_EXTENSION) === 'php');
-    $toApplyMigrations = array_diff($files, $appliedMigrations);
+    $upFiles = array_filter($files, fn($f) => str_ends_with($f, '.up.sql'));
+    $availableBases = array_map(fn($f) => substr($f, 0, -7), $upFiles);
+    $toApplyMigrations = array_diff($availableBases, $appliedMigrations);
     sort($toApplyMigrations);
 
     if (empty($toApplyMigrations)) {
@@ -55,17 +59,16 @@ function applyMigrations(PDO $pdo): void
         return;
     }
 
-    foreach ($toApplyMigrations as $migration) {
-        require_once $migrationsDir . '/' . $migration;
-        $className = pathinfo($migration, PATHINFO_FILENAME);
-        $instance = new $className();
+    foreach ($toApplyMigrations as $baseName) {
+        $migrationFile = $baseName . '.up.sql';
+        $sql = file_get_contents($migrationsDir . '/' . $migrationFile);
 
-        echo "Applying migration: $migration ...\n";
-        $instance->up($pdo);
-        echo "Applied migration: $migration\n";
+        echo "Applying migration: $migrationFile ...\n";
+        $pdo->exec($sql);
+        echo "Applied migration: $migrationFile\n";
 
         $stmt = $pdo->prepare("INSERT INTO migrations (migration) VALUES (:migration)");
-        $stmt->execute(['migration' => $migration]);
+        $stmt->execute(['migration' => $migrationFile]);
     }
     echo "All new migrations have been successfully applied.\n";
 }
@@ -91,7 +94,8 @@ function rollbackMigration(PDO $pdo, ?string $limit = null): void
     $migrationsDir = __DIR__ . '/migrations';
 
     foreach ($appliedMigrations as $row) {
-        $migrationFile = $row['migration'];
+        $baseName = preg_replace('/\.(php|up\.sql)$/', '', $row['migration']);
+        $migrationFile = $baseName . '.down.sql';
         $filePath = $migrationsDir . '/' . $migrationFile;
 
         if (!file_exists($filePath)) {
@@ -99,12 +103,10 @@ function rollbackMigration(PDO $pdo, ?string $limit = null): void
             continue;
         }
 
-        require_once $filePath;
-        $className = pathinfo($migrationFile, PATHINFO_FILENAME);
-        $instance = new $className();
+        $sql = file_get_contents($filePath);
 
         echo "Rolling back migration: $migrationFile ...\n";
-        $instance->down($pdo);
+        $pdo->exec($sql);
         echo "Rolled back migration: $migrationFile\n";
 
         $stmt = $pdo->prepare("DELETE FROM migrations WHERE id = :id");
@@ -130,37 +132,21 @@ function createMigration($name): void
 
     // Format file name using timestamp for sequential order: migration_YYYYMMDD_His_name
     $timestamp = date('Ymd_His');
-    $className = 'migration_' . $timestamp . '_' . $name;
-    $fileName = $className . '.php';
+    $baseName = 'migration_' . $timestamp . '_' . $name;
+    $upFile = $baseName . '.up.sql';
+    $downFile = $baseName . '.down.sql';
 
     $migrationsDir = __DIR__ . '/migrations';
     if (!is_dir($migrationsDir)) {
         mkdir($migrationsDir, 0777, true);
     }
 
-    $filePath = $migrationsDir . '/' . $fileName;
+    file_put_contents($migrationsDir . '/' . $upFile, "-- Write UP SQL for $name here\n");
+    file_put_contents($migrationsDir . '/' . $downFile, "-- Write DOWN SQL for $name here\n");
 
-    // PHP file template content
-    $template = "<?php
-
-class $className {
-
-    public function up(PDO \$pdo): void {
-        // Write logic to create table / add columns here
-        // \$sql = \"CREATE TABLE $name (...)\";
-        // \$pdo->exec(\$sql);
-    }
-
-    public function down(PDO \$pdo): void {
-        // \$pdo->exec(\"DROP TABLE IF EXISTS $name\");
-    }
-}
-";
-
-    file_put_contents($filePath, $template);
-
-    echo "Successfully created new migration file:\n";
-    echo "-> migrations/$fileName\n";
+    echo "Successfully created new migration files:\n";
+    echo "-> migrations/$upFile\n";
+    echo "-> migrations/$downFile\n";
 }
 
 /**

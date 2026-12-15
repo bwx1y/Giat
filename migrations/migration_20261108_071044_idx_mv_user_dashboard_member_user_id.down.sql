@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS idx_mv_user_dashboard_member_user_id;
