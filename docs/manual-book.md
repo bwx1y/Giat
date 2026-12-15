@@ -1,0 +1,1 @@
+| Email | ✅ | maks. 255 karakter, format email valid, unik |
