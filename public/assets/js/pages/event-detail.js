@@ -1028,7 +1028,7 @@ function renderSubParticipants(pList) {
     const actionCellHtml = canManageSub
       ? (!isHadir
         ? `<button class="btn btn-sm btn-green" onclick="manualAbsenSubParticipant(${idx}, ${p.id || 0})"><i class="fa-solid fa-check"></i> Absen Manual</button>`
-        : `<button class="action-link danger" onclick="koreksiAbsenSubParticipant(${idx}, ${p.id || 0})">Koreksi (Batal)</button>`)
+        : `<button class="action-link danger" onclick="koreksiAbsenSubParticipant(${idx}, ${p.id || 0})">Koreksi</button>`)
       : '—';
     const tr = document.createElement('tr');
     tr.innerHTML = `
